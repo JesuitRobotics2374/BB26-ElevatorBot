@@ -7,4 +7,7 @@ package first.robot.constants;
 import first.robot.mechanisms.ExampleMechanism;
 
 /** Constants for the {@link ExampleMechanism}. */
-public final class ExampleConstants {}
+public final class ElevatorConstants {
+    public static final double MAX = 10.0;
+    public static final double INCREMENT = 5.0;
+}
