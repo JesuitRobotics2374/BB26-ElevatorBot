@@ -5,4 +5,6 @@
 package first.robot.constants;
 
 /** Add your docs here. */
-public class Configs {}
+public class Configs {
+    
+}

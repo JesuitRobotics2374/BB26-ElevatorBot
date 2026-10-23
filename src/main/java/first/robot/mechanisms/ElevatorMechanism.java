@@ -6,18 +6,13 @@ package first.robot.mechanisms;
 
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
-import org.wpilib.command3.Trigger;
-import org.wpilib.math.autodiff.Slice.None;
-import org.wpilib.tunable.TunableBackend.PublishedTunable;
 
-import com.ctre.phoenix6.CANBus;
-import com.ctre.phoenix6.configs.MagnetSensorConfigs;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
-import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
@@ -30,7 +25,7 @@ public class ElevatorMechanism implements Mechanism {
     private TalonFX elevatorMotor1;
     private TalonFX elevatorMotor2;
     private boolean hasReachedLimit = false;
-    private boolean currentlyMovingDown = false;
+    // private boolean currentlyMovingDown = false;
     private double elevatorPos = 0.0;
     private boolean zeroElevator = false;
 
@@ -58,34 +53,37 @@ public class ElevatorMechanism implements Mechanism {
         elevatorMotor1.getConfigurator().apply(slot0Configs);
         elevatorMotor1.getConfigurator().apply(motionMagicConfigs);
         elevatorMotor1.getConfigurator().apply(magnetSensorConfigs);
+        elevatorMotor1.configNeutralMode(NeutralModeValue.Brake);
 
         elevatorMotor2.setControl(new Follower(elevatorMotor1.getDeviceID(), MotorAlignmentValue.Aligned));
 
     }
 
     public void stopElevator() {
-        elevatorPos = elevatorMotor1.getPosition().getValueAsDouble();
+        // elevatorPos = elevatorMotor1.getPosition().getValueAsDouble();
 
-        MotionMagicVoltage m_request = new MotionMagicVoltage(elevatorPos);
-        elevatorMotor1.setControl(m_request);
+        // MotionMagicVoltage m_request = new MotionMagicVoltage(elevatorPos);
+        // elevatorMotor1.setControl(m_request);
 
         elevatorMotor1.stopMotor();
-        elevatorMotor1.configNeutralMode(NeutralModeValue.Brake);
-        currentlyMovingDown = false;
+        // currentlyMovingDown = false;
     }
 
     public void elevatorMoveToPos(double pos) {
-        if ((pos < elevatorMotor1.getPosition().getValueAsDouble()) && (pos >= 0.0)) {
-            currentlyMovingDown = true;
-        } else if ((pos < elevatorMotor1.getPosition().getValueAsDouble()) && (pos <= ElevatorConstants.MAX)) {
-            currentlyMovingDown = false;
-        }
+        // if ((pos < elevatorMotor1.getPosition().getValueAsDouble()) && (pos >= 0.0))
+        // {
+        // currentlyMovingDown = true;
+        // } else if ((pos < elevatorMotor1.getPosition().getValueAsDouble()) && (pos <=
+        // ElevatorConstants.MAX)) {
+        // currentlyMovingDown = false;
+        // }
         MotionMagicVoltage m_request = new MotionMagicVoltage(pos);
         elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
     }
-    public void movetopos(double delta) {
+
+    public void elevatorChangePos(double delta) {
         if (hasReachedLimit) {
-            System.out.println("Cancelled elevator move down: at bottom!")
+            System.out.println("Cancelled elevator move down: at bottom!");
             return;
         } else if (Double.isNaN(delta)){
             elevatorMoveToPos(elevatorPos-ElevatorConstants.INCREMENT);
@@ -94,11 +92,40 @@ public class ElevatorMechanism implements Mechanism {
         }
     }
 
-    public void moveToEstimatedZero() {
+    public void moveToZero() {
+        elevatorMoveToPos(0);
+
 
     }
+    public Command holdAtHeightCommand(double height){
+        return run(coroutine -> {
+          elevatorMoveToPos(height);
+          coroutine.yield();
+        })
 
-    public void setPositionElevator(double position) {
-
+        .named("Elevator held at " + height);
     }
+    public Command moveToZeroCommand(){
+        return run(coroutine -> {
+          moveToZero();
+          coroutine.yield();
+        })
+        .named("Elevator moved to zero");
+    }
+    public Command elevatorChangePosCommand(double delta){
+        return run(coroutine -> {
+          elevatorChangePos(delta);
+          coroutine.yield();
+        })
+        .named("Elevator at change pos");
+    }
+    public Command stopElevatorCommand(){
+        return run(coroutine -> {
+            stopElevator ();
+          coroutine.yield();
+        })
+        .named("Stop Elevator");
+    }    
+    
+
 }

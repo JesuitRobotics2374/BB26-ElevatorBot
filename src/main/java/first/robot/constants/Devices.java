@@ -4,5 +4,18 @@
 
 package first.robot.constants;
 
+import com.ctre.phoenix6.CANBus;
+
 /** Add your docs here. */
-public class Devices {}
+public final class Devices {
+
+    private Devices(){}
+
+    // change later
+    public static final int ELEVATOR_MOTOR_1_ID = 1; 
+    public static final int ELEVATOR_MOTOR_2_ID = 1;
+    public static final CANBus CANBUS = new CANBus();
+    
+    
+
+}
