@@ -4,8 +4,14 @@
 
 package first.robot.mechanisms;
 
+import static org.wpilib.units.Units.Rotations;
+
+import static org.wpilib.units.Units.Rotations;
+
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
+import org.wpilib.units.measure.LinearVelocity;
+import org.wpilib.units.measure.Distance;
 
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
@@ -24,10 +30,10 @@ import first.robot.constants.ElevatorConstants;
 public class ElevatorMechanism implements Mechanism {
     private TalonFX elevatorMotor1;
     private TalonFX elevatorMotor2;
-    private boolean hasReachedLimit = false;
-    // private boolean currentlyMovingDown = false;
-    private double elevatorPos = 0.0;
-    private boolean zeroElevator = false;
+    private double elevatorPos = 0.0; // current elevator pos updated by deault command
+    private double setPoint; // desired elevator pos
+    private double maxHeight;
+    private double velocity;
 
     public ElevatorMechanism() {
         this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS);
@@ -36,9 +42,6 @@ public class ElevatorMechanism implements Mechanism {
         TalonFXConfiguration talonFXConfigs = new TalonFXConfiguration();
         Slot0Configs slot0Configs = talonFXConfigs.Slot0;
         MotionMagicConfigs motionMagicConfigs = talonFXConfigs.MotionMagic;
-        AM_MagSwitchData magnetSensorConfigs = new AM_MagSwitchData();
-        magnetSensorConfigs.SensorDirection = SensorDirectionValue.Clockwise_Positive;
-
         slot0Configs.kG = 0.2;
         slot0Configs.kV = 0.1;
         slot0Configs.kA = 0.01;
@@ -49,83 +52,69 @@ public class ElevatorMechanism implements Mechanism {
         motionMagicConfigs.MotionMagicAcceleration = 380;
         motionMagicConfigs.MotionMagicJerk = 1500;
 
+        //figure out 2027 softwarelimitswitch version
+        //motionMagicConfigs.SoftwareLimitSwitch.ForwardSoftLimitEnable = true;
+        //motionMagicConfigs.SoftwareLimitSwitch.ForwardSoftLimitThreshold = ElevatorConstants.MAX_HEIGHT.in(Rotations);
+        //motionMagicConfigs.SoftwareLimitSwitch.ReverseSoftLimitEnable = true;
+        //motionMagicConfigs.SoftwareLimitSwitch.ReverseSoftLimitThreshold = ElevatorConstants.MIN_HEIGHT.in(Rotations);
+
         elevatorMotor1.getConfigurator().apply(talonFXConfigs);
         elevatorMotor1.getConfigurator().apply(slot0Configs);
         elevatorMotor1.getConfigurator().apply(motionMagicConfigs);
-        elevatorMotor1.getConfigurator().apply(magnetSensorConfigs);
         elevatorMotor1.configNeutralMode(NeutralModeValue.Brake);
 
-        elevatorMotor2.setControl(new Follower(elevatorMotor1.getDeviceID(), MotorAlignmentValue.Aligned));
+     
 
+    
     }
+    public double getSetPoint(){
 
-    public void stopElevator() {
-        // elevatorPos = elevatorMotor1.getPosition().getValueAsDouble();
-
-        // MotionMagicVoltage m_request = new MotionMagicVoltage(elevatorPos);
-        // elevatorMotor1.setControl(m_request);
-
-        elevatorMotor1.stopMotor();
-        // currentlyMovingDown = false;
+        return setPoint;
     }
+    public double getElevatorPos(){
 
-    public void elevatorMoveToPos(double pos) {
-        // if ((pos < elevatorMotor1.getPosition().getValueAsDouble()) && (pos >= 0.0))
-        // {
-        // currentlyMovingDown = true;
-        // } else if ((pos < elevatorMotor1.getPosition().getValueAsDouble()) && (pos <=
-        // ElevatorConstants.MAX)) {
-        // currentlyMovingDown = false;
-        // }
-        MotionMagicVoltage m_request = new MotionMagicVoltage(pos);
+        return elevatorPos;
+    }
+    public double getVelocity(){
+
+        return velocity;
+    }
+    public void setSetPoint(double newsetpoint){
+        setPoint = newsetpoint;
+    }
+    public Command holdAtPosition() {
+        return run(coroutine -> {
+
+            driveTo(setPoint);
+            coroutine.park();
+        });
+        
+    }
+    public Command moveToPosition(double newPos) {
+        setPoint = newPos;
+        return run(coroutine -> {
+
+            driveTo(setPoint);
+            coroutine.waitUntil(() -> elevatorPos == newPos);
+   
+        });
+    }
+    private Command homingElevator() {
+        double initialCurrent = elevatorMotor1.getStatorCurrent.getValue();
+        double spikeChange = 2.0
+        return run(coroutine -> {
+            while (elevatorMotor1.getStatorCurrent.getValue() - initialCurrent < spikeChange){
+                targetPos = elevatorPos - ElevatorConstants.ZERO_INCREMENT;
+                moveToPosition(targetPos);
+                elevatorPos = targetPos;
+            }
+            coroutine.park();
+
+        });
+    }
+    private void driveTo(double target){
+        MotionMagicVoltage m_request = new MotionMagicVoltage(target);
         elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
     }
-
-    public void elevatorChangePos(double delta) {
-        if (hasReachedLimit) {
-            System.out.println("Cancelled elevator move down: at bottom!");
-            return;
-        } else if (Double.isNaN(delta)){
-            elevatorMoveToPos(elevatorPos-ElevatorConstants.INCREMENT);
-        } else {
-            elevatorMoveToPos(elevatorPos+delta);
-        }
-    }
-
-    public void moveToZero() {
-        elevatorMoveToPos(0);
-
-
-    }
-    public Command holdAtHeightCommand(double height){
-        return run(coroutine -> {
-          elevatorMoveToPos(height);
-          coroutine.yield();
-        })
-
-        .named("Elevator held at " + height);
-    }
-    public Command moveToZeroCommand(){
-        return run(coroutine -> {
-          moveToZero();
-          coroutine.yield();
-        })
-        .named("Elevator moved to zero");
-    }
-    public Command elevatorChangePosCommand(double delta){
-        return run(coroutine -> {
-          elevatorChangePos(delta);
-          coroutine.yield();
-        })
-        .named("Elevator at change pos");
-    }
-    public Command stopElevatorCommand(){
-        return run(coroutine -> {
-            stopElevator ();
-          coroutine.yield();
-        })
-        .named("Stop Elevator");
-    }    
-    
 
 }
