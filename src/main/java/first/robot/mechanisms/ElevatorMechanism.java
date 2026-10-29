@@ -82,12 +82,13 @@ public class ElevatorMechanism implements Mechanism {
     public void setSetPoint(double newsetpoint){
         setPoint = newsetpoint;
     }
+
     public Command holdAtPosition() {
         return run(coroutine -> {
-
             driveTo(setPoint);
-            coroutine.park();
-        });
+            coroutine.yield();
+        })
+        .named("Hold at Position");
         
     }
     public Command moveToPosition(double newPos) {
@@ -97,21 +98,23 @@ public class ElevatorMechanism implements Mechanism {
             driveTo(setPoint);
             coroutine.waitUntil(() -> elevatorPos == newPos);
    
-        });
+        })
+        .named("Move to Position");
     }
     private Command homingElevator() {
-        double initialCurrent = elevatorMotor1.getStatorCurrent.getValue();
-        double spikeChange = 2.0
+        double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
+        double spikeChange = 2.0;
         return run(coroutine -> {
-            while (elevatorMotor1.getStatorCurrent.getValue() - initialCurrent < spikeChange){
-                targetPos = elevatorPos - ElevatorConstants.ZERO_INCREMENT;
+            while (elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent < spikeChange){
+                double targetPos = elevatorPos - ElevatorConstants.ZERO_INCREMENT;
                 moveToPosition(targetPos);
                 elevatorPos = targetPos;
             }
             coroutine.park();
-
-        });
+        })
+        .named("Soft Stop");
     }
+    
     private void driveTo(double target){
         MotionMagicVoltage m_request = new MotionMagicVoltage(target);
         elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
