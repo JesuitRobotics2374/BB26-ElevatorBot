@@ -1,0 +1,34 @@
+package first.robot.constants;
+
+
+import com.ctre.phoenix6.configs.MotionMagicConfigs;
+import com.ctre.phoenix6.configs.Slot0Configs;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+
+public class ArmConfigs {
+
+public static TalonFXConfiguration getArmConfiguration() {
+       TalonFXConfiguration armConfiguration = new TalonFXConfiguration();
+        Slot0Configs slot0Configs = armConfiguration.Slot0;
+        MotionMagicConfigs motionMagicConfigs = armConfiguration.MotionMagic;
+        
+        
+
+        slot0Configs.kG = 0.2; // Output of voltage to overcome gravity
+        slot0Configs.kV = 0.1; // Output per unit target velocity, perhaps not needed
+        slot0Configs.kA = 0.01; // Output per unit target acceleration, perhaps not needed
+        slot0Configs.kP = 1.6; // Controls the response to position error—how much the motor reacts to the
+                               // difference between the current position and the target position.
+        slot0Configs.kI = 0.01;
+                               
+        slot0Configs.kD = 0.1; 
+                               
+
+        motionMagicConfigs.MotionMagicCruiseVelocity = 360; // Target velocity in rps
+        motionMagicConfigs.MotionMagicAcceleration = 380; // Target acceleration in rps/s
+        motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
+
+        return armConfiguration;
+
+}
+    }
