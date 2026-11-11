@@ -25,13 +25,11 @@ public class ArmMechanism implements Mechanism {
     private TalonFX armMotor2;    
 
     
-    private double maxPos; //max out position
-    private double minPos; // starting position
     private double targetPos; //target arm Position (placeholder)
     private boolean isIntaking; // Whether arm is intaking or not
     private double currentPosition;  // the position of the arm currently
 
-    private Telemetry logger;
+    //private Telemetry logger;
 
     public ArmMechanism() {
         this.armMotor1 = new TalonFX(Devices.ARM_MOTOR_1_ID,Devices.CANBUS);
@@ -46,7 +44,11 @@ public class ArmMechanism implements Mechanism {
     }
     
 
-
+    /**
+     * moves to the desired position and return, changes the setpoint (blocking)
+     * @param newPos
+     * @return
+    */
     public Command moveToPosition(double newPos) {
             newPos = targetPos;
         return run(coroutine -> {
@@ -59,6 +61,10 @@ public class ArmMechanism implements Mechanism {
             .named("Move Forward");
     }
 
+    /**
+     * default command, always moves to setPoint and holds there (nonblocking
+     * @return
+     */
     public Command holdPosition() {
         return run(coroutine -> {
                 MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
@@ -70,6 +76,10 @@ public class ArmMechanism implements Mechanism {
             .named("Hold Position");
     }
 
+    /**
+     * finding minimum arm position
+     * @return
+     */
     public Command zeroArm() {
         double Armcurrent = armMotor1.getStatorCurrent().getValueAsDouble();
         double difference = 2.0; 
@@ -79,37 +89,92 @@ public class ArmMechanism implements Mechanism {
                 moveToPosition(targetPos);
             }
         })
-        .named("Zero Arm");
-    }
-   
-    public Command intake() {
-        return run(coroutine -> {
-            
-        })
-        .named("intake");
+        .named("Zero Arm"); 
     }
 
-    
+   /**
+    * intake at a set speed
+    * @return
+   */
+    public Command intake() {
+        return run(coroutine -> {
+            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
+            armMotor2.setControl(m_request);
+            coroutine.yield();
+            coroutine.park();
+        })
+        .whenCanceled(() -> armMotor2.setPosition(targetPos))
+        .named("intake");
+    }
+    /**
+     * checks stator current of motor1
+     * @return
+     */
+    public boolean motor1Bricked() {
+        double current = armMotor1.getStatorCurrent().getValueAsDouble();
+        double error = 0.5;
+        if (armMotor1.getStatorCurrent().getValueAsDouble() < current - error ) {
+            System.out.println("motor1 is bricked");
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * checks stator current of motor2
+     * @return
+    */
+    public boolean motor2Bricked() {
+        double current = armMotor2.getStatorCurrent().getValueAsDouble();
+        double error = 0.5;
+        if (armMotor2.getStatorCurrent().getValueAsDouble() < current - error ) {
+            System.out.println("motor2 is bricked");
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * checks if armMotor1 has reached target position
+     * @return
+    */  
     public boolean reachedPos() {
-        if(armMotor1.getPosition().getValueAsDouble() == targetPos) {
+                if(armMotor1.getPosition().getValueAsDouble() == targetPos) {
             return true;
         }
         return false;
 
     }
 
+    /**
+     * return target position
+     * @param getNewTargetPos
+     * @return
+    */
     public double getTargetPos(double getNewTargetPos) {
         return targetPos = getNewTargetPos;
     }
     
+    /**
+     * return current position
+     * @return
+    */
     public double getCurrentPosition(){
         return armMotor1.getPosition().getValueAsDouble();
     }
 
+    /**
+     * return velocity get from the motor
+     * @return
+    */
     public double getVelocity(){
         return armMotor1.getVelocity().getValueAsDouble();
     }
 
+    /**
+     * return IsIntaking
+     * @return
+    */
     public boolean getIsIntaking(){
         if (armMotor1.getRotorVelocity().getValueAsDouble() > 0)
         {
