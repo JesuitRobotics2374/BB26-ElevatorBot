@@ -4,6 +4,10 @@
 
 package first.robot.mechanisms;
 
+import static org.wpilib.units.Units.Seconds;
+
+import java.util.function.BooleanSupplier;
+
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
@@ -11,7 +15,7 @@ import org.wpilib.datalog.DataLog;
 import org.wpilib.datalog.DoubleLogEntry;
 import org.wpilib.system.DataLogManager;
 import org.wpilib.telemetry.MockTelemetryBackend.LogStringValue;
-
+import org.wpilib.units.measure.Time;
 
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.Follower;
@@ -122,13 +126,10 @@ public class ElevatorMechanism implements Mechanism {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = 2.0;
         return run(coroutine -> {
-            while (isStalled(initialCurrent, spikeChange)) {
-                double targetPos = elevatorPos - ElevatorConstants.ZERO_INCREMENT;
-                MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-                elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+            elevatorMotor1.setVoltage(ElevatorConstants.HOMING_VOLTAGE);
 
-                coroutine.yield();
-            }
+            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(5, Seconds));
+
             coroutine.park();
         })
         .named("Zero Elevator");
@@ -141,13 +142,10 @@ public class ElevatorMechanism implements Mechanism {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = 2.0;
         return run(coroutine -> {
-            while (isStalled(initialCurrent, spikeChange)) {
-                double targetPos = elevatorPos + ElevatorConstants.ZERO_INCREMENT;
-                MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-                elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+            elevatorMotor1.setVoltage(-ElevatorConstants.HOMING_VOLTAGE);
 
-                coroutine.yield();
-            }
+            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(5, Seconds));
+
             System.out.println("Max Height (rotations): " + elevatorMotor1.getPosition());
             coroutine.park();
         })
@@ -164,13 +162,13 @@ public class ElevatorMechanism implements Mechanism {
      */
     public boolean isStalled(double initialCurrent, double spikeChange) {
         double error = 0.5;
-        boolean isStalled1 = elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent < spikeChange 
+        boolean isStalled1 = elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
                             && Math.abs(elevatorMotor1.getVelocity().getValueAsDouble()) < error;
-        boolean isStalled2 = elevatorMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent < spikeChange 
+        boolean isStalled2 = elevatorMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
                             && Math.abs(elevatorMotor2.getVelocity().getValueAsDouble()) < error;
         return isStalled1 || isStalled2;
     }
-
+    
     //GETTERS
 
     /**
