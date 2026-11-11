@@ -6,16 +6,29 @@ package first.robot;
 
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
+import org.wpilib.datalog.BooleanLogEntry;
+import org.wpilib.datalog.DataLog;
+import org.wpilib.datalog.DoubleLogEntry;
 import org.wpilib.framework.OpModeRobot;
 import first.robot.constants.DriverConstants;
+import first.robot.mechanisms.ArmMechanism;
 import first.robot.mechanisms.ExampleMechanism;
+import org.wpilib.system.DataLogManager;
+
+
+
 
 public class Robot extends OpModeRobot {
   final ExampleMechanism exampleMechanism = new ExampleMechanism();
   final CommandGamepad exampleController =
       new CommandGamepad(DriverConstants.DRIVER_CONTROLLER_PORT);
 
-  public Robot() {}
+  public static DataLog log = DataLogManager.getLog();
+  public static Object dataLog;
+
+  public Robot() {
+    DataLogManager.start();
+  }
 
   @Override
   public void robotPeriodic() {
