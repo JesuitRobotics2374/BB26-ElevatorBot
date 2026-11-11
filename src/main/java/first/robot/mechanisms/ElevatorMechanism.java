@@ -29,7 +29,6 @@ public class ElevatorMechanism implements Mechanism {
     private TalonFX elevatorMotor2; //motor 2
     private double elevatorPos = 0.0; // current elevator pos updated by deault command
     private double targetPos; // desired elevator pos
-    private double maxPos = 10; //max pos
 
     public final DoubleLogEntry voltageLog;
     public final DoubleLogEntry statorCurrentLog;
@@ -119,11 +118,11 @@ public class ElevatorMechanism implements Mechanism {
      * Finds the 0 position and goes to ground 0.
      * @return
      */
-    private Command homingElevator() {
+    public Command homingElevator() {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = 2.0;
         return run(coroutine -> {
-            while (elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent < spikeChange) {
+            while (isStalled(initialCurrent, spikeChange)) {
                 double targetPos = elevatorPos - ElevatorConstants.ZERO_INCREMENT;
                 MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
                 elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
@@ -132,8 +131,48 @@ public class ElevatorMechanism implements Mechanism {
             }
             coroutine.park();
         })
-        .named("Soft Stop");
+        .named("Zero Elevator");
     }
+    /**
+     * Raises the elevator until the current spike. It will 
+     * @return
+     */
+    public Command findMax() {
+        double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
+        double spikeChange = 2.0;
+        return run(coroutine -> {
+            while (isStalled(initialCurrent, spikeChange)) {
+                double targetPos = elevatorPos + ElevatorConstants.ZERO_INCREMENT;
+                MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
+                elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+
+                coroutine.yield();
+            }
+            System.out.println("Max Height (rotations): " + elevatorMotor1.getPosition());
+            coroutine.park();
+        })
+        .named("Find Max");
+    }
+
+    //HELPER FUNCTIONS
+
+    /**
+     * If the current spikes and the velocity of the motor is within the error, so that the elevator is stalled, this function will return true.
+     * @param initialCurrent
+     * @param spikeChange
+     * @return boolean isStalled
+     */
+    public boolean isStalled(double initialCurrent, double spikeChange) {
+        double error = 0.5;
+        boolean isStalled1 = elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent < spikeChange 
+                            && Math.abs(elevatorMotor1.getVelocity().getValueAsDouble()) < error;
+        boolean isStalled2 = elevatorMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent < spikeChange 
+                            && Math.abs(elevatorMotor2.getVelocity().getValueAsDouble()) < error;
+        return isStalled1 || isStalled2;
+    }
+
+    //GETTERS
+
     /**
      * Getter for targetPos
      * @return
@@ -155,6 +194,7 @@ public class ElevatorMechanism implements Mechanism {
     public double getVelocity() {
         return velocity;
     }
+
     /**
      * Updates different things, called by periodic in Robot.java.
      * Datalog with elevatorPos, statorCurrent, supplyCurrent, velocity, and voltage.

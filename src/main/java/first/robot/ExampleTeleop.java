@@ -4,12 +4,16 @@
 
 package first.robot;
 
+import org.wpilib.command3.Scheduler;
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
 
 @Teleop
 public class ExampleTeleop implements OpMode {
   public ExampleTeleop(Robot robot) {
-    robot.exampleController.rightStick().whileTrue(robot.exampleMechanism.exampleCommand());
+    
+    //Scheduler.;
+    //robot.exampleController.rightStick().whileTrue(robot.exampleMechanism.exampleCommand());
+    robot.operatorController.a().onTrue(robot.ElevatorMechanism.changePosition(1));
   }
 }

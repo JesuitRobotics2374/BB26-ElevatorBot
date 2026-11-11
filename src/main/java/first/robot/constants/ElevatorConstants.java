@@ -10,7 +10,7 @@ import first.robot.mechanisms.ExampleMechanism;
 public final class ElevatorConstants {
     public static final double MAX = 10.0;
     public static final double INCREMENT = 5.0;
-    public static final String MIN_HEIGHT = null;
-    public static final String MAX_HEIGHT = null;
+    public static final double MIN_HEIGHT = 0.0;
+    public static final double MAX_HEIGHT = 10;//change later
     public static final double ZERO_INCREMENT = 1.0;
 }
