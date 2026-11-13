@@ -35,7 +35,7 @@ public class ArmMechanism implements Mechanism {
     private double statorCurrent; // stator current of elevator motors, updated periodically
     private double supplyCurrent; // supply current of elevator motors, updated periodically
     private double voltageMotor1; // voltage of elevator motors, updated periodically
-    private double voltageMotor2;
+    private double voltageMotor2; // voltage of arm motor 2
 
     public ArmMechanism() {
         this.armMotor1 = new TalonFX(Devices.ARM_MOTOR_1_ID, Devices.CANBUS);
@@ -54,7 +54,8 @@ public class ArmMechanism implements Mechanism {
         supplyCurrentLog = new DoubleLogEntry(null, "supply/log");
 
     }
-
+    /* use waitUntill for moveToPosition, holdPosition, zeroArm  & intake. 
+     */ 
     /**
      * moves to the desired position and return, changes the setpoint (blocking)
      * 
@@ -62,11 +63,14 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public Command moveToPosition(double newPos) {
-        newPos = targetPos;
+        targetPos = newPos;
+
         return run(coroutine -> {
+            
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             armMotor1.setControl(m_request);
-            coroutine.waitUntil(() -> currentPosition == targetPos); // newPos
+            coroutine.waitUntil(() -> currentPosition == newPos); // framework
+            
 
         })
                 .named("Move Forward");
@@ -83,7 +87,7 @@ public class ArmMechanism implements Mechanism {
             armMotor1.setControl(m_request);
             coroutine.yield();
 
-        })
+        }) //does not need to call wait until becuase its already at the desired position
                 .named("Hold Position");
     }
 
@@ -91,14 +95,19 @@ public class ArmMechanism implements Mechanism {
      * finding minimum arm position
      * 
      * @return
+     
+       // -Uses current spikes
+
      */
     public Command zeroArm() {
         double armCurrent = armMotor1.getStatorCurrent().getValueAsDouble();
         double difference = 2.0;
         return run(coroutine -> {
-            while (armCurrent > armMotor1.getStatorCurrent().getValueAsDouble() - difference) {
-                double targetPos = currentPosition;
-                moveToPosition(targetPos);
+            while (armCurrent > armMotor1.getStatorCurrent().getValueAsDouble() - difference) {//infinite loop
+                double targetPos = currentPosition; 
+                moveToPosition(targetPos);  // holding at same position?
+                coroutine.waitUntil(() -> isStalled(armCurrent, difference)); 
+
             }
         })
                 .named("Zero Arm");
@@ -113,17 +122,17 @@ public class ArmMechanism implements Mechanism {
         return run(coroutine -> {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             armMotor2.setControl(m_request);
-            coroutine.yield();
-        })
+            coroutine.waitUntil(() -> currentPosition == targetPos); 
+        })  
                 .whenCanceled(() -> armMotor2.setPosition(targetPos))
                 .named("intake");
     }
 
-    public boolean isStalled(double initialCurrent, double spikeChange) {
+    public boolean isStalled(double armCurrent, double difference) {
         double error = 0.5;
-        boolean isStalled1 = armMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
+        boolean isStalled1 = armMotor1.getStatorCurrent().getValueAsDouble() - armCurrent > difference 
                             && Math.abs(armMotor1.getVelocity().getValueAsDouble()) < error;
-        boolean isStalled2 = armMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
+        boolean isStalled2 = armMotor2.getStatorCurrent().getValueAsDouble() - armCurrent > difference 
                             && Math.abs(armMotor2.getVelocity().getValueAsDouble()) < error;
         return isStalled1 || isStalled2;
     }
