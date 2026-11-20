@@ -107,13 +107,13 @@ public class ArmMechanism implements Mechanism {
         double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
         double spikeChange = 1.0;
         return run(coroutine -> {
-          System.out.println("method ran except other");
+            System.out.println("method ran except other");
             armMotor.setVoltage(ArmConstants.HOMING_VOLTAGE);
-            
+
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
             System.out.println("STALLED");
             armMotor.setPosition(0.0);
-          
+
             armMotor.setVoltage(0.0);
             coroutine.park();
         })
