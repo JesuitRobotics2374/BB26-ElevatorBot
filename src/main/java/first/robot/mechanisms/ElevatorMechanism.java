@@ -126,10 +126,13 @@ public class ElevatorMechanism implements Mechanism {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = 2.0;
         return run(coroutine -> {
-            elevatorMotor1.setVoltage(ElevatorConstants.HOMING_VOLTAGE);
+            elevatorMotor1.setVoltage(ElevatorConstants.ELEVATOR_HOMING_VOLTAGE);
 
-            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(5, Seconds));
+            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
+            System.out.println("STALLED");
+            elevatorMotor1.setPosition(0.0);
 
+            elevatorMotor1.setVoltage(0.0);
             coroutine.park();
         })
         .named("Zero Elevator");
@@ -142,10 +145,12 @@ public class ElevatorMechanism implements Mechanism {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = 2.0;
         return run(coroutine -> {
-            elevatorMotor1.setVoltage(-ElevatorConstants.HOMING_VOLTAGE);
+            elevatorMotor1.setVoltage(-ElevatorConstants.ELEVATOR_HOMING_VOLTAGE);
 
-            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(5, Seconds));
+            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
+            elevatorMotor1.setPosition(0.0);
 
+            elevatorMotor1.setVoltage(0.0);
             System.out.println("Max Height (rotations): " + elevatorMotor1.getPosition());
             coroutine.park();
         })
