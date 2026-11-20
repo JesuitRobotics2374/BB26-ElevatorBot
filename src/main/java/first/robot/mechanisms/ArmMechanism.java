@@ -3,52 +3,56 @@ package first.robot.mechanisms;
 import first.robot.constants.Devices;
 import first.robot.Robot;
 import first.robot.constants.ArmConfigs;
+import first.robot.constants.ArmConstants;
 
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
+import static org.wpilib.units.Units.Seconds;
+
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.datalog.DoubleLogEntry;
 import org.wpilib.telemetry.Telemetry;
+import org.wpilib.units.measure.Time;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.datalog.DataLog;
 import org.wpilib.system.DataLogManager;
 
 public class ArmMechanism implements Mechanism {
 
-    private TalonFX armMotor1;
-    private TalonFX armMotor2;
+    private TalonFX armMotor;
+    private TalonFX intakeMotor;
 
     private double targetPos; // target arm Position (placeholder)
     private boolean isIntaking; // Whether arm is intaking or not
     private double currentPosition; // the position of the arm currently
 
-    public final DoubleLogEntry voltageLog1;
-    public final DoubleLogEntry voltageLog2;
+    public final DoubleLogEntry voltageArmLog;
+    public final DoubleLogEntry voltageIntakeLog;
 
     public final DoubleLogEntry statorCurrentLog;
     public final DoubleLogEntry supplyCurrentLog;
 
     private double statorCurrent; // stator current of elevator motors, updated periodically
     private double supplyCurrent; // supply current of elevator motors, updated periodically
-    private double voltageMotor1; // voltage of elevator motors, updated periodically
-    private double voltageMotor2; // voltage of arm motor 2
+    private double voltageArm; // voltage of elevator motors, updated periodically
+    private double voltageIntake; // voltage of arm motor 2
 
     public ArmMechanism() {
-        this.armMotor1 = new TalonFX(Devices.ARM_MOTOR_1_ID, Devices.CANBUS);
-        this.armMotor2 = new TalonFX(Devices.ARM_MOTOR_2_ID, Devices.CANBUS);
+        this.armMotor = new TalonFX(Devices.ARM_MOTOR_ID, Devices.CANBUS);
+        this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS);
 
         TalonFXConfiguration armConfiguration = ArmConfigs.getArmConfiguration();
-        armMotor1.getConfigurator().apply(armConfiguration);
-        armMotor1.configNeutralMode(NeutralModeValue.Brake);
-        armMotor2.getConfigurator().apply(armConfiguration);
-        armMotor2.configNeutralMode(NeutralModeValue.Brake);
+        armMotor.getConfigurator().apply(armConfiguration);
+        armMotor.configNeutralMode(NeutralModeValue.Brake);
+        intakeMotor.getConfigurator().apply(armConfiguration);
+        intakeMotor.configNeutralMode(NeutralModeValue.Brake);
 
-        voltageLog1 = new DoubleLogEntry(null, "voltage/log");
-        voltageLog2 = new DoubleLogEntry(null, "voltage/log");
+        voltageArmLog = new DoubleLogEntry(null, "voltage/log");
+        voltageIntakeLog = new DoubleLogEntry(null, "voltage/log");
 
         statorCurrentLog = new DoubleLogEntry(null, "stator/log");
         supplyCurrentLog = new DoubleLogEntry(null, "supply/log");
@@ -68,7 +72,7 @@ public class ArmMechanism implements Mechanism {
         return run(coroutine -> {
             
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-            armMotor1.setControl(m_request);
+            armMotor.setControl(m_request);
             coroutine.waitUntil(() -> currentPosition == newPos); // framework
             
 
@@ -84,7 +88,7 @@ public class ArmMechanism implements Mechanism {
     public Command holdPosition() {
         return run(coroutine -> {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-            armMotor1.setControl(m_request);
+            armMotor.setControl(m_request);
             coroutine.yield();
 
         }) //does not need to call wait until becuase its already at the desired position
@@ -100,17 +104,27 @@ public class ArmMechanism implements Mechanism {
 
      */
     public Command zeroArm() {
-        double armCurrent = armMotor1.getStatorCurrent().getValueAsDouble();
-        double difference = 2.0;
+        double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+        double spikeChange = 1.0;
         return run(coroutine -> {
-            while (armCurrent > armMotor1.getStatorCurrent().getValueAsDouble() - difference) {//infinite loop
-                double targetPos = currentPosition; 
-                moveToPosition(targetPos);  // holding at same position?
-                coroutine.waitUntil(() -> isStalled(armCurrent, difference)); 
-
-            }
+          System.out.println("method ran except other");
+            armMotor.setVoltage(ArmConstants.HOMING_VOLTAGE);
+            
+            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
+            System.out.println("STALLED");
+            armMotor.setPosition(0.0);
+          
+            armMotor.setVoltage(0.0);
+            coroutine.park();
         })
-                .named("Zero Arm");
+        .named("Zero Arm");
+    }
+
+    public boolean isStalled(double initialCurrent, double spikeChange) {
+        double error = 0.2;
+        boolean isStalled1 = armMotor.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange
+                && Math.abs(armMotor.getVelocity().getValueAsDouble()) <= error;
+        return isStalled1;
     }
 
     /**
@@ -121,20 +135,11 @@ public class ArmMechanism implements Mechanism {
     public Command intake() {
         return run(coroutine -> {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-            armMotor2.setControl(m_request);
+            intakeMotor.setControl(m_request);
             coroutine.waitUntil(() -> currentPosition == targetPos); 
         })  
-                .whenCanceled(() -> armMotor2.setPosition(targetPos))
+                .whenCanceled(() -> intakeMotor.setPosition(targetPos))
                 .named("intake");
-    }
-
-    public boolean isStalled(double armCurrent, double difference) {
-        double error = 0.5;
-        boolean isStalled1 = armMotor1.getStatorCurrent().getValueAsDouble() - armCurrent > difference 
-                            && Math.abs(armMotor1.getVelocity().getValueAsDouble()) < error;
-        boolean isStalled2 = armMotor2.getStatorCurrent().getValueAsDouble() - armCurrent > difference 
-                            && Math.abs(armMotor2.getVelocity().getValueAsDouble()) < error;
-        return isStalled1 || isStalled2;
     }
 
     /**
@@ -143,9 +148,9 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public boolean motor1Bricked() {
-        double current = armMotor1.getStatorCurrent().getValueAsDouble();
+        double current = armMotor.getStatorCurrent().getValueAsDouble();
         double error = 0.5;
-        if (armMotor1.getStatorCurrent().getValueAsDouble() < current - error) {
+        if (armMotor.getStatorCurrent().getValueAsDouble() < current - error) {
             System.out.println("motor1 is bricked");
             return true;
         }
@@ -158,9 +163,9 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public boolean motor2Bricked() {
-        double current = armMotor2.getStatorCurrent().getValueAsDouble();
+        double current = intakeMotor.getStatorCurrent().getValueAsDouble();
         double error = 0.5;
-        if (armMotor2.getStatorCurrent().getValueAsDouble() < current - error) {
+        if (intakeMotor.getStatorCurrent().getValueAsDouble() < current - error) {
             System.out.println("motor2 is bricked");
             return true;
         }
@@ -173,7 +178,7 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public boolean reachedPos() {
-        if (armMotor1.getPosition().getValueAsDouble() == targetPos) {
+        if (armMotor.getPosition().getValueAsDouble() == targetPos) {
             return true;
         }
         return false;
@@ -196,7 +201,7 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public double getCurrentPosition() {
-        return armMotor1.getPosition().getValueAsDouble();
+        return armMotor.getPosition().getValueAsDouble();
     }
 
     /**
@@ -205,7 +210,7 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public double getVelocity() {
-        return armMotor1.getVelocity().getValueAsDouble();
+        return armMotor.getVelocity().getValueAsDouble();
     }
 
     /**
@@ -214,22 +219,22 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public boolean getIsIntaking() {
-        if (armMotor1.getRotorVelocity().getValueAsDouble() > 0) {
+        if (armMotor.getRotorVelocity().getValueAsDouble() > 0) {
             return true;
         }
         return false;
     }
 
     public void updateValues() {
-        statorCurrent = armMotor1.getStatorCurrent().getValueAsDouble();
-        supplyCurrent = armMotor1.getSupplyCurrent().getValueAsDouble();
-        voltageMotor1 = armMotor1.getMotorVoltage().getValueAsDouble();
-        voltageMotor2 = armMotor2.getMotorVoltage().getValueAsDouble();
+        statorCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+        supplyCurrent = armMotor.getSupplyCurrent().getValueAsDouble();
+        voltageArm = armMotor.getMotorVoltage().getValueAsDouble();
+        voltageIntake = intakeMotor.getMotorVoltage().getValueAsDouble();
 
         statorCurrentLog.append(statorCurrent);
         supplyCurrentLog.append(supplyCurrent);
-        voltageLog1.append(voltageMotor1);
-        voltageLog2.append(voltageMotor2);
+        voltageArmLog.append(voltageArm);
+        voltageIntakeLog.append(voltageIntake);
     }
 
 }
