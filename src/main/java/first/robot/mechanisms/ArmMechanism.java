@@ -5,6 +5,7 @@ import first.robot.Robot;
 import first.robot.constants.ArmConfigs;
 import first.robot.constants.ArmConstants;
 
+import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -57,6 +58,8 @@ public class ArmMechanism implements Mechanism {
         statorCurrentLog = new DoubleLogEntry(null, "stator/log");
         supplyCurrentLog = new DoubleLogEntry(null, "supply/log");
 
+        isIntaking = false;
+
     }
     /* use waitUntill for moveToPosition, holdPosition, zeroArm  & intake. 
      */ 
@@ -67,17 +70,33 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public Command moveToPosition(double newPos) {
-        targetPos = newPos;
-
         return run(coroutine -> {
+            targetPos = newPos;
             
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             armMotor.setControl(m_request);
-            coroutine.waitUntil(() -> currentPosition == newPos); // framework
-            
+            coroutine.waitUntil(() -> atPosition(targetPos)); // framework
 
+            return;
         })
                 .named("Move Forward");
+    }
+
+    public Command changePosition(double delta) {
+        return run(coroutine -> {
+            targetPos = Math.clamp(armMotor.getPosition().getValueAsDouble() + delta, ArmConstants.MIN_POS, ArmConstants.MAX_POS);
+            System.out.println("Arm Position: " + armMotor.getPosition().getValueAsDouble());
+
+            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
+            armMotor.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+
+            coroutine.waitUntil(() -> atPosition(targetPos));
+
+            System.out.println("Target Position: " + targetPos);
+
+            return;
+        })
+        .named("Change Position");
     }
 
     /**
@@ -92,7 +111,7 @@ public class ArmMechanism implements Mechanism {
             coroutine.yield();
 
         }) //does not need to call wait until becuase its already at the desired position
-                .named("Hold Position");
+        .named("Hold Position");
     }
 
     /**
@@ -104,25 +123,32 @@ public class ArmMechanism implements Mechanism {
 
      */
     public Command zeroArm() {
-        double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
-        double spikeChange = 1.0;
         return run(coroutine -> {
-            System.out.println("method ran except other");
+            double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+            double spikeChange = 1.0;
+            
             armMotor.setVoltage(ArmConstants.HOMING_VOLTAGE);
 
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
+
             System.out.println("STALLED");
             armMotor.setPosition(0.0);
-
+            targetPos = 0.0;
             armMotor.setVoltage(0.0);
-            coroutine.park();
+            currentPosition = 0;
+
+            return;
         })
         .named("Zero Arm");
     }
 
+    private boolean atPosition(double newPos) {
+        return Math.abs(armMotor.getPosition().getValueAsDouble() - newPos) <= 0.4;
+    }
+
     public boolean isStalled(double initialCurrent, double spikeChange) {
-        double error = 0.2;
-        boolean isStalled1 = armMotor.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange
+        double error = 0.05;
+        boolean isStalled1 = armMotor.getStatorCurrent().getValueAsDouble() - initialCurrent >= spikeChange
                 && Math.abs(armMotor.getVelocity().getValueAsDouble()) <= error;
         return isStalled1;
     }
@@ -134,55 +160,45 @@ public class ArmMechanism implements Mechanism {
      */
     public Command intake() {
         return run(coroutine -> {
-            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-            intakeMotor.setControl(m_request);
-            coroutine.waitUntil(() -> currentPosition == targetPos); 
-        })  
-                .whenCanceled(() -> intakeMotor.setPosition(targetPos))
-                .named("intake");
+            MotionMagicVelocityVoltage m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
+            
+            if (!isIntaking) {
+                isIntaking = true;
+                m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
+                intakeMotor.setControl(m_request);
+            } else {
+                isIntaking = false;
+                m_request = new MotionMagicVelocityVoltage(0);
+                intakeMotor.setControl(m_request);
+            }
+
+            coroutine.park();
+        })
+        .named("Intake");
     }
 
-    /**
-     * checks stator current of motor1
+        /**
+     * intake at a set speed
      * 
      * @return
      */
-    public boolean motor1Bricked() {
-        double current = armMotor.getStatorCurrent().getValueAsDouble();
-        double error = 0.5;
-        if (armMotor.getStatorCurrent().getValueAsDouble() < current - error) {
-            System.out.println("motor1 is bricked");
-            return true;
-        }
-        return false;
-    }
+    public Command outtake() {
+        return run(coroutine -> {
+            MotionMagicVelocityVoltage m_request = new MotionMagicVelocityVoltage(-ArmConstants.INTAKE_SPEED);
+            
+            if (!isIntaking) {
+                isIntaking = true;
+                m_request = new MotionMagicVelocityVoltage(-ArmConstants.INTAKE_SPEED);
+                intakeMotor.setControl(m_request);
+            } else {
+                isIntaking = false;
+                m_request = new MotionMagicVelocityVoltage(0);
+                intakeMotor.setControl(m_request);
+            }
 
-    /**
-     * checks stator current of motor2
-     * 
-     * @return
-     */
-    public boolean motor2Bricked() {
-        double current = intakeMotor.getStatorCurrent().getValueAsDouble();
-        double error = 0.5;
-        if (intakeMotor.getStatorCurrent().getValueAsDouble() < current - error) {
-            System.out.println("motor2 is bricked");
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * checks if armMotor1 has reached target position
-     * 
-     * @return
-     */
-    public boolean reachedPos() {
-        if (armMotor.getPosition().getValueAsDouble() == targetPos) {
-            return true;
-        }
-        return false;
-
+            coroutine.park();
+        })
+        .named("Intake");
     }
 
     /**

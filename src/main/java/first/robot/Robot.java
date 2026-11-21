@@ -14,14 +14,15 @@ import first.robot.constants.DriverConstants;
 import first.robot.mechanisms.ArmMechanism;
 import first.robot.mechanisms.ExampleMechanism;
 import org.wpilib.system.DataLogManager;
+import org.wpilib.command3.button.CommandXboxController;
 
 
 
 
 public class Robot extends OpModeRobot {
-  final ExampleMechanism exampleMechanism = new ExampleMechanism();
-  final CommandGamepad exampleController =
-      new CommandGamepad(DriverConstants.DRIVER_CONTROLLER_PORT);
+  final ArmMechanism ArmMechanism = new ArmMechanism();
+  final CommandXboxController operatorController =
+      new CommandXboxController(DriverConstants.OPERATOR_CONTROLLER_PORT);
 
   public static DataLog log = DataLogManager.getLog();
   public static Object dataLog;

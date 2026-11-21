@@ -8,9 +8,9 @@ import com.ctre.phoenix6.CANBus;
 
 /** Add your docs here. */
 public class Devices {
-    public static final int ARM_MOTOR_ID = 51; //
-    public static final int INTAKE_MOTOR_ID = 52; // forwards and backwards motion of the arm
+    public static final int ARM_MOTOR_ID = 42; //
+    public static final int INTAKE_MOTOR_ID = 43; // forwards and backwards motion of the arm
 
-    public static final String CANBUS_NAME = "FastFD";
+    public static final String CANBUS_NAME = "can_s0";
     public static final CANBus CANBUS = new CANBus(CANBUS_NAME);
 }

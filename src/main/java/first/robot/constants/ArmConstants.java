@@ -20,5 +20,10 @@ import org.wpilib.units.measure.Angle;
 public final class ArmConstants {
   private ArmConstants() {}
 
-  public final static double HOMING_VOLTAGE = 0.5;
+  public final static double HOMING_VOLTAGE = 1;
+
+  public final static double MIN_POS = -1000000; //CHANGE LATER
+  public final static double MAX_POS = 1000000;
+
+  public final static double INTAKE_SPEED = 0.5;
 }

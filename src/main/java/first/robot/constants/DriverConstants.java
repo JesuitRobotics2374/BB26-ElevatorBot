@@ -4,6 +4,11 @@
 
 package first.robot.constants;
 
+import java.util.function.IntPredicate;
+
+import org.wpilib.driverstation.XboxController;
+
 public final class DriverConstants {
-  public static final int DRIVER_CONTROLLER_PORT = 1;
+  public static final int DRIVER_CONTROLLER_PORT = 0;
+  public static final int OPERATOR_CONTROLLER_PORT = 1;
 }
