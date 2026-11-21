@@ -83,8 +83,6 @@ public class ElevatorMechanism implements Mechanism {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
-            updateAll();
-
             coroutine.yield();
         })
         .named("Hold at Position");
@@ -96,12 +94,13 @@ public class ElevatorMechanism implements Mechanism {
      * @return
      */
     public Command moveToPosition(double newPos) {
-        targetPos = newPos;
         return run(coroutine -> {
+            targetPos = newPos;
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
-            coroutine.waitUntil(() -> elevatorPos == newPos);
+            coroutine.waitUntil(() -> elevatorMotor1.getPosition().getValueAsDouble() == newPos);
+            return;
         })
         .named("Move to Position");
     }
@@ -112,18 +111,26 @@ public class ElevatorMechanism implements Mechanism {
      * @return
      */
     public Command changePosition(double delta) {
-        targetPos = elevatorPos + delta;
         return run(coroutine -> {
+            targetPos = elevatorMotor1.getPosition().getValueAsDouble() + delta;
+            System.out.println("Elevator Position: " + elevatorMotor1.getPosition().getValueAsDouble());
+
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+            
+            coroutine.waitUntil(() -> atPosition(targetPos));
 
-            coroutine.waitUntil(() -> elevatorPos == targetPos);
             System.out.println("Target Position: " + targetPos);
             
-            coroutine.park();
+            return;
         })
         .named("Move to Position");
     }
+
+    private boolean atPosition(double newPos) {
+        return Math.abs(elevatorMotor1.getPosition().getValueAsDouble() - newPos) <= 0.4;
+    }
+
     /**
      * Finds the 0 position and goes to ground 0.
      * @return
@@ -139,7 +146,7 @@ public class ElevatorMechanism implements Mechanism {
             elevatorMotor1.setPosition(0.0);
 
             elevatorMotor1.setVoltage(0.0);
-            coroutine.park();
+            return;
         })
         .named("Zero Elevator");
     }
