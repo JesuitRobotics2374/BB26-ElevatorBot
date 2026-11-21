@@ -4,11 +4,12 @@ package first.robot.constants;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.configs.TalonFXSConfiguration;
 
 public class ArmConfigs {
 
-public static TalonFXConfiguration getArmConfiguration() {
-       TalonFXConfiguration armConfiguration = new TalonFXConfiguration();
+public static TalonFXSConfiguration getArmConfiguration() {
+        TalonFXSConfiguration armConfiguration = new TalonFXSConfiguration();
         Slot0Configs slot0Configs = armConfiguration.Slot0;
         MotionMagicConfigs motionMagicConfigs = armConfiguration.MotionMagic;
         

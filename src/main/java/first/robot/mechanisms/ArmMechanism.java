@@ -8,7 +8,9 @@ import first.robot.constants.ArmConstants;
 import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.configs.TalonFXSConfiguration;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.hardware.TalonFXS;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
 import static org.wpilib.units.Units.Seconds;
@@ -24,7 +26,7 @@ import org.wpilib.system.DataLogManager;
 
 public class ArmMechanism implements Mechanism {
 
-    private TalonFX armMotor;
+    private TalonFXS armMotor;
     private TalonFX intakeMotor;
 
     private double targetPos; // target arm Position (placeholder)
@@ -43,10 +45,10 @@ public class ArmMechanism implements Mechanism {
     private double voltageIntake; // voltage of arm motor 2
 
     public ArmMechanism() {
-        this.armMotor = new TalonFX(Devices.ARM_MOTOR_ID, Devices.CANBUS);
+        this.armMotor = new TalonFXS(Devices.ARM_MOTOR_ID, Devices.CANBUS);
         this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS);
 
-        TalonFXConfiguration armConfiguration = ArmConfigs.getArmConfiguration();
+        TalonFXSConfiguration armConfiguration = ArmConfigs.getArmConfiguration();
         TalonFXConfiguration intakeConfiguration = ArmConfigs.getIntakeConfiguration();
         armMotor.getConfigurator().apply(armConfiguration);
         armMotor.configNeutralMode(NeutralModeValue.Brake);
@@ -127,6 +129,8 @@ public class ArmMechanism implements Mechanism {
         return run(coroutine -> {
             double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
             double spikeChange = 1.0;
+
+            System.out.println("Zeroing Arm");
             
             armMotor.setVoltage(ArmConstants.HOMING_VOLTAGE);
 
