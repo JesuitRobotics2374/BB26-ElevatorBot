@@ -5,11 +5,13 @@ import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.TalonFXSConfiguration;
+import com.ctre.phoenix6.signals.MotorArrangementValue;
 
 public class ArmConfigs {
 
 public static TalonFXSConfiguration getArmConfiguration() {
         TalonFXSConfiguration armConfiguration = new TalonFXSConfiguration();
+        armConfiguration.Commutation.MotorArrangement = MotorArrangementValue.Minion_JST; // Minion via JST; the default (Disabled) will not drive the motor
         Slot0Configs slot0Configs = armConfiguration.Slot0;
         MotionMagicConfigs motionMagicConfigs = armConfiguration.MotionMagic;
         
