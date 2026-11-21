@@ -99,7 +99,8 @@ public class ElevatorMechanism implements Mechanism {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
-            coroutine.waitUntil(() -> elevatorMotor1.getPosition().getValueAsDouble() == newPos);
+            coroutine.waitUntil(() -> atPosition(targetPos));
+            System.out.println("Target Position: " + targetPos);
             return;
         })
         .named("Move to Position");
@@ -112,7 +113,7 @@ public class ElevatorMechanism implements Mechanism {
      */
     public Command changePosition(double delta) {
         return run(coroutine -> {
-            targetPos = elevatorMotor1.getPosition().getValueAsDouble() + delta;
+            targetPos = Math.clamp(elevatorMotor1.getPosition().getValueAsDouble() + delta, ElevatorConstants.MIN_HEIGHT, ElevatorConstants.MAX_HEIGHT);
             System.out.println("Elevator Position: " + elevatorMotor1.getPosition().getValueAsDouble());
 
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
@@ -144,7 +145,7 @@ public class ElevatorMechanism implements Mechanism {
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
             System.out.println("STALLED");
             elevatorMotor1.setPosition(0.0);
-
+            targetPos = 0.0;
             elevatorMotor1.setVoltage(0.0);
             return;
         })
