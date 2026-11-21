@@ -14,5 +14,5 @@ public final class ElevatorConstants {
     public static final double MAX_HEIGHT = 10;//change later
     public static final double ZERO_INCREMENT = 1.0;
 
-    public static final double ELEVATOR_HOMING_VOLTAGE = 0.5;
+    public static final double ELEVATOR_HOMING_VOLTAGE = -6;
 }

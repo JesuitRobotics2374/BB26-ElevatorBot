@@ -11,10 +11,10 @@ import org.wpilib.opmode.Teleop;
 @Teleop
 public class ElevatorTeleop implements OpMode {
   public ElevatorTeleop(Robot robot) {
-    
-    //Scheduler.;
-    //robot.exampleController.rightStick().whileTrue(robot.exampleMechanism.exampleCommand());
-    robot.operatorController.a().onTrue(robot.ElevatorMechanism.changePosition(1));
+    robot.operatorController.y().onTrue(robot.ElevatorMechanism.holdAtPosition());
+
+    robot.operatorController.a().onTrue(robot.ElevatorMechanism.changePosition(5));
+    robot.operatorController.x().onTrue(robot.ElevatorMechanism.changePosition(-5.0));
     robot.operatorController.b().onTrue(robot.ElevatorMechanism.homingElevator());
   }
 }

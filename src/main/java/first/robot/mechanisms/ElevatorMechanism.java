@@ -49,8 +49,8 @@ public class ElevatorMechanism implements Mechanism {
      * Constructor for Elevator.
      */
     public ElevatorMechanism() {
-        this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS);
-        this.elevatorMotor2 = new TalonFX(Devices.ELEVATOR_MOTOR_2_ID, Devices.CANBUS);
+        this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS_0);
+        this.elevatorMotor2 = new TalonFX(Devices.ELEVATOR_MOTOR_2_ID, Devices.CANBUS_0);
 
         var log = Robot.dataLog;
 
@@ -78,9 +78,12 @@ public class ElevatorMechanism implements Mechanism {
      * @return
      */
     public Command holdAtPosition() {
+        System.out.println("Hold at Position");
         return run(coroutine -> {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+
+            updateAll();
 
             coroutine.yield();
         })
@@ -109,12 +112,15 @@ public class ElevatorMechanism implements Mechanism {
      * @return
      */
     public Command changePosition(double delta) {
-        targetPos += delta;
+        targetPos = elevatorPos + delta;
         return run(coroutine -> {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
-            coroutine.waitUntil(() -> elevatorPos == targetPos + delta);
+            coroutine.waitUntil(() -> elevatorPos == targetPos);
+            System.out.println("Target Position: " + targetPos);
+            
+            coroutine.park();
         })
         .named("Move to Position");
     }
@@ -166,11 +172,11 @@ public class ElevatorMechanism implements Mechanism {
      * @return boolean isStalled
      */
     public boolean isStalled(double initialCurrent, double spikeChange) {
-        double error = 0.5;
+        double error = 0.1;
         boolean isStalled1 = elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
-                            && Math.abs(elevatorMotor1.getVelocity().getValueAsDouble()) < error;
+                            && Math.abs(elevatorMotor1.getVelocity().getValueAsDouble()) <= error;
         boolean isStalled2 = elevatorMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
-                            && Math.abs(elevatorMotor2.getVelocity().getValueAsDouble()) < error;
+                            && Math.abs(elevatorMotor2.getVelocity().getValueAsDouble()) <= error;
         return isStalled1 || isStalled2;
     }
     
@@ -214,5 +220,7 @@ public class ElevatorMechanism implements Mechanism {
         statorCurrentLog.append(statorCurrent);
         supplyCurrentLog.append(supplyCurrent);
         velocityLog.append(velocity);
+
+        //System.out.println("Elevator Position: " + elevatorPos);
     }
 }

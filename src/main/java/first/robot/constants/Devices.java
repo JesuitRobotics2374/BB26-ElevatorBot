@@ -12,10 +12,8 @@ public final class Devices {
     private Devices(){}
 
     // change later
-    public static final int ELEVATOR_MOTOR_1_ID = 1; 
-    public static final int ELEVATOR_MOTOR_2_ID = 1;
-    public static final CANBus CANBUS = new CANBus();
+    public static final int ELEVATOR_MOTOR_1_ID = 31; 
+    public static final int ELEVATOR_MOTOR_2_ID = 32;
+    public static final CANBus CANBUS_0 = new CANBus("can_s0");
     
-    
-
 }
