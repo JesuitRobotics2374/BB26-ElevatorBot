@@ -24,9 +24,6 @@ public class Robot extends OpModeRobot {
   final CommandXboxController operatorController =
       new CommandXboxController(DriverConstants.OPERATOR_CONTROLLER_PORT);
 
-  public static DataLog log = DataLogManager.getLog();
-  public static Object dataLog;
-
   public Robot() {
     DataLogManager.start();
   }

@@ -31,11 +31,11 @@ public class ArmMechanism implements Mechanism {
     private boolean isIntaking; // Whether arm is intaking or not
     private double currentPosition; // the position of the arm currently
 
-    public final DoubleLogEntry voltageArmLog;
-    public final DoubleLogEntry voltageIntakeLog;
+    // public final DoubleLogEntry voltageArmLog;
+    // public final DoubleLogEntry voltageIntakeLog;
 
-    public final DoubleLogEntry statorCurrentLog;
-    public final DoubleLogEntry supplyCurrentLog;
+    // public final DoubleLogEntry statorCurrentLog;
+    // public final DoubleLogEntry supplyCurrentLog;
 
     private double statorCurrent; // stator current of elevator motors, updated periodically
     private double supplyCurrent; // supply current of elevator motors, updated periodically
@@ -52,11 +52,11 @@ public class ArmMechanism implements Mechanism {
         intakeMotor.getConfigurator().apply(armConfiguration);
         intakeMotor.configNeutralMode(NeutralModeValue.Brake);
 
-        voltageArmLog = new DoubleLogEntry(null, "voltage/log");
-        voltageIntakeLog = new DoubleLogEntry(null, "voltage/log");
+        // voltageArmLog = new DoubleLogEntry(null, "voltage/log");
+        // voltageIntakeLog = new DoubleLogEntry(null, "voltage/log");
 
-        statorCurrentLog = new DoubleLogEntry(null, "stator/log");
-        supplyCurrentLog = new DoubleLogEntry(null, "supply/log");
+        // statorCurrentLog = new DoubleLogEntry(null, "stator/log");
+        // supplyCurrentLog = new DoubleLogEntry(null, "supply/log");
 
         isIntaking = false;
 
@@ -161,16 +161,17 @@ public class ArmMechanism implements Mechanism {
     public Command intake() {
         return run(coroutine -> {
             MotionMagicVelocityVoltage m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
-            
-            if (!isIntaking) {
-                isIntaking = true;
-                m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
-                intakeMotor.setControl(m_request);
-            } else {
-                isIntaking = false;
-                m_request = new MotionMagicVelocityVoltage(0);
-                intakeMotor.setControl(m_request);
-            }
+            intakeMotor.setControl(m_request);
+
+            // if (!isIntaking) {
+            //     isIntaking = true;
+            //     m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
+            //     intakeMotor.setControl(m_request);
+            // } else {
+            //     isIntaking = false;
+            //     m_request = new MotionMagicVelocityVoltage(0);
+            //     intakeMotor.setControl(m_request);
+            // }
 
             coroutine.park();
         })
@@ -247,10 +248,10 @@ public class ArmMechanism implements Mechanism {
         voltageArm = armMotor.getMotorVoltage().getValueAsDouble();
         voltageIntake = intakeMotor.getMotorVoltage().getValueAsDouble();
 
-        statorCurrentLog.append(statorCurrent);
-        supplyCurrentLog.append(supplyCurrent);
-        voltageArmLog.append(voltageArm);
-        voltageIntakeLog.append(voltageIntake);
+        // statorCurrentLog.append(statorCurrent);
+        // supplyCurrentLog.append(supplyCurrent);
+        // voltageArmLog.append(voltageArm);
+        // voltageIntakeLog.append(voltageIntake);
     }
 
 }
