@@ -29,6 +29,29 @@ public static TalonFXConfiguration getArmConfiguration() {
         motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
 
         return armConfiguration;
+}
+
+public static TalonFXConfiguration getIntakeConfiguration() {
+       TalonFXConfiguration intakeConfiguration = new TalonFXConfiguration();
+        Slot0Configs slot0Configs = intakeConfiguration.Slot0;
+        MotionMagicConfigs motionMagicConfigs = intakeConfiguration.MotionMagic;
+        
+        
+
+        slot0Configs.kG = 0; // Output of voltage to overcome gravity
+        slot0Configs.kV = 0.11; // Output per unit target velocity, perhaps not needed
+        slot0Configs.kP = 0.1; // Controls the response to position error—how much the motor reacts to the
+                               // difference between the current position and the target position.
+        slot0Configs.kI = 0;
+                               
+        slot0Configs.kD = 0; 
+                               
+
+        motionMagicConfigs.MotionMagicCruiseVelocity = 360; // Target velocity in rps
+        motionMagicConfigs.MotionMagicAcceleration = 380; // Target acceleration in rps/s
+        motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
+
+        return intakeConfiguration;
 
 }
     }

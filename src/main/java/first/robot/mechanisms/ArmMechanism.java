@@ -47,9 +47,10 @@ public class ArmMechanism implements Mechanism {
         this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS);
 
         TalonFXConfiguration armConfiguration = ArmConfigs.getArmConfiguration();
+        TalonFXConfiguration intakeConfiguration = ArmConfigs.getIntakeConfiguration();
         armMotor.getConfigurator().apply(armConfiguration);
         armMotor.configNeutralMode(NeutralModeValue.Brake);
-        intakeMotor.getConfigurator().apply(armConfiguration);
+        intakeMotor.getConfigurator().apply(intakeConfiguration);
         intakeMotor.configNeutralMode(NeutralModeValue.Brake);
 
         // voltageArmLog = new DoubleLogEntry(null, "voltage/log");
@@ -160,20 +161,19 @@ public class ArmMechanism implements Mechanism {
      */
     public Command intake() {
         return run(coroutine -> {
-            MotionMagicVelocityVoltage m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
-            intakeMotor.setControl(m_request);
+            MotionMagicVelocityVoltage m_request;
 
-            // if (!isIntaking) {
-            //     isIntaking = true;
-            //     m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
-            //     intakeMotor.setControl(m_request);
-            // } else {
-            //     isIntaking = false;
-            //     m_request = new MotionMagicVelocityVoltage(0);
-            //     intakeMotor.setControl(m_request);
-            // }
+            if (!isIntaking) {
+                isIntaking = true;
+                m_request = new MotionMagicVelocityVoltage(-ArmConstants.INTAKE_SPEED);
+                intakeMotor.setControl(m_request);
+            } else {
+                isIntaking = false;
+                m_request = new MotionMagicVelocityVoltage(0);
+                intakeMotor.setControl(m_request);
+            }
 
-            coroutine.park();
+            return;
         })
         .named("Intake");
     }

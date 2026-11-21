@@ -25,5 +25,5 @@ public final class ArmConstants {
   public final static double MIN_POS = -1000000; //CHANGE LATER
   public final static double MAX_POS = 1000000;
 
-  public final static double INTAKE_SPEED = 0.5;
+  public final static double INTAKE_SPEED = 20;
 }
