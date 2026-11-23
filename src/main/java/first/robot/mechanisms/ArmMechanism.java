@@ -15,6 +15,8 @@ import com.ctre.phoenix6.signals.NeutralModeValue;
 
 import static org.wpilib.units.Units.Seconds;
 
+import java.net.PortUnreachableException;
+
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.datalog.DoubleLogEntry;
@@ -125,6 +127,7 @@ public class ArmMechanism implements Mechanism {
        // -Uses current spikes
 
      */
+
     public Command zeroArm() {
         return run(coroutine -> {
             double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
@@ -145,6 +148,21 @@ public class ArmMechanism implements Mechanism {
             return;
         })
         .named("Zero Arm");
+    }
+        public Command findMax() {
+        double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+        double spikeChange = 1.0;
+        return run(coroutine -> {
+            armMotor.setVoltage(-ArmConstants.HOMING_VOLTAGE);
+
+            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
+            armMotor.setPosition(0.0);
+
+            armMotor.setVoltage(0.0);
+            System.out.println("Max Height (rotations): " + armMotor.getPosition());
+            coroutine.park();
+        })
+        .named("Find Max");
     }
 
     private boolean atPosition(double newPos) {
