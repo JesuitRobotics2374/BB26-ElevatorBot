@@ -4,7 +4,7 @@
 
 package first.robot.constants;
 
-import first.robot.mechanisms.ExampleMechanism;
-
-/** Constants for the {@link ExampleMechanism}. */
-public final class ExampleConstants {}
+public final class DriveConstants {
+   public static final double DEFAULT_DRIVE_CURRENT = 50;
+    public static final double DEFAULT_STEER_CURRENT = 30;
+}

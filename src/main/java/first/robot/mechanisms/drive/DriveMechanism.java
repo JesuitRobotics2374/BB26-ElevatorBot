@@ -1,0 +1,367 @@
+package first.robot.mechanisms.drive;
+
+import static org.wpilib.units.Units.MetersPerSecond;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+import com.ctre.phoenix6.Utils;
+import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
+import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
+import com.ctre.phoenix6.swerve.SwerveModule;
+import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
+import com.ctre.phoenix6.swerve.SwerveModuleConstants;
+import com.ctre.phoenix6.swerve.SwerveRequest;
+import com.ctre.phoenix6.swerve.utility.LinearPath;
+
+import first.robot.constants.DriveConstants;
+import first.robot.constants.TunerConstants;
+import first.robot.constants.TunerConstants.TunerSwerveDrivetrain;
+import first.robot.mechanisms.vision.PoseEstimateValue;
+
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.math.trajectory.TrapezoidProfile;
+import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.internal.DriverStationBackend;
+import org.wpilib.system.Notifier;
+import org.wpilib.system.RobotController;
+import org.wpilib.telemetry.Telemetry;
+
+/**
+ * Class that extends the Phoenix 6 SwerveDrivetrain class and implements
+ * Subsystem so it can easily be used in command-based projects.
+ */
+public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
+    private static final double kSimLoopPeriod = 0.005; // 5 ms
+    private Notifier m_simNotifier = null;
+    private double m_lastSimTime;
+
+    /* Blue alliance sees forward as 0 degrees (toward red alliance wall) */
+    private static final Rotation2d kBlueAlliancePerspectiveRotation = Rotation2d.ZERO;
+    /* Red alliance sees forward as 180 degrees (toward blue alliance wall) */
+    private static final Rotation2d kRedAlliancePerspectiveRotation = Rotation2d.k180deg;
+    /* Keep track if we've ever applied the operator perspective before or not */
+    private boolean m_hasAppliedOperatorPerspective = false;
+
+    public final PoseEstimator estimator;
+    private final Field2d field = new Field2d();
+
+    private List<PoseEstimateValue> globalEstimates;
+    double timeSinceLastEstimatorUpdate;
+
+    /**
+     * Constructs a CTRE SwerveDrivetrain using the specified constants.
+     * <p>
+     * This constructs the underlying hardware devices, so users should not
+     * construct
+     * the devices themselves. If they need the devices, they can access them
+     * through
+     * getters in the classes.
+     *
+     * @param drivetrainConstants Drivetrain-wide constants for the swerve drive
+     * @param modules             Constants for each specific module
+     */
+    public DriveMechanism(
+            SwerveDrivetrainConstants drivetrainConstants,
+            SwerveModuleConstants<?, ?, ?>... modules) {
+        super(drivetrainConstants, modules);
+
+        if (Utils.isSimulation()) {
+            startSimThread();
+        }
+
+        double driveCurrentLimit = DriveConstants.DEFAULT_DRIVE_CURRENT;
+        double steerCurrentLimit = DriveConstants.DEFAULT_STEER_CURRENT;
+
+        setDriveCurrentLimit(driveCurrentLimit, driveCurrentLimit / 0.65);
+        setSteerCurrentLimit(steerCurrentLimit, steerCurrentLimit / 0.65);
+
+        estimator = new PoseEstimator(getKinematics(), getGyroscopeRotation(), getSwerveModulePositions(),
+                new Pose2d());
+        globalEstimates = new ArrayList<PoseEstimateValue>();
+
+        Scheduler.getDefault().addPeriodic(() -> updateLocation());
+        Scheduler.getDefault().addPeriodic(() -> applyPerspective());
+
+        Telemetry.log("Field", field);
+
+        System.out.println("INITIALIZED: DRIVETRAIN");
+    }
+
+    private void startSimThread() {
+        m_lastSimTime = Utils.getCurrentTimeSeconds();
+
+        /* Run simulation at a faster rate so PID gains behave more reasonably */
+        m_simNotifier = new Notifier(() -> {
+            final double currentTime = Utils.getCurrentTimeSeconds();
+            double deltaTime = currentTime - m_lastSimTime;
+            m_lastSimTime = currentTime;
+
+            /* use the measured time delta, get battery voltage from WPILib */
+            updateSimState(deltaTime, RobotController.getBatteryVoltage());
+        });
+        m_simNotifier.startPeriodic(kSimLoopPeriod);
+    }
+
+    /**
+     * Returns a command that applies the specified control request to this swerve
+     * drivetrain.
+     *
+     * @param request Function returning the request to apply
+     * @return Command to run
+     */
+    public Command applyRequest(Supplier<SwerveRequest> requestSupplier) {
+        System.out.println("DEFAULT DRIVE RUNNING");
+        return runRepeatedly(() -> this.setControl(requestSupplier.get()))
+            .withPriority(1).named("applyRequest");
+    }
+
+    private void updateLocation() {
+        estimator.odometryUpdate(getGyroscopeRotation(), getSwerveModulePositions());
+
+        timeSinceLastEstimatorUpdate = Utils.getCurrentTimeSeconds();
+
+        PoseEstimateValue bestEstimate = null;
+        double lowestScore = Double.MAX_VALUE;
+
+        if (globalEstimates != null) {
+            for (PoseEstimateValue estimate : globalEstimates) {
+                if (estimate == null) {
+                    continue;
+                }
+
+                Matrix<N3, N1> s = estimate.standardDeviations;
+
+                double score = s.get(0, 0) * s.get(0, 0) + // x
+                        s.get(1, 0) * s.get(1, 0) + // y
+                        0.5 * s.get(2, 0) * s.get(2, 0); // theta (less important)
+
+                if (score < lowestScore) {
+                    lowestScore = score;
+                    bestEstimate = estimate;
+                }
+            }
+        }
+
+        if (bestEstimate != null) {
+            addVisionMeasurement(
+                    bestEstimate.estimatedPose.toPose2d(),
+                    bestEstimate.timestampSeconds,
+                    bestEstimate.standardDeviations);
+
+            estimator.visionUpdate(
+                    bestEstimate.estimatedPose.toPose2d(),
+                    bestEstimate.timestampSeconds,
+                    bestEstimate.standardDeviations);
+
+            timeSinceLastEstimatorUpdate = Utils.getCurrentTimeSeconds();
+        }
+
+        field.setRobotPose(estimator.getEstimatedPose());
+        Telemetry.log("Field", field);
+    }
+
+    /**
+     * Drives in a straight line to a field pose using odometry.
+     *
+     * @param pose supplies the target field pose (blue alliance
+     *             coordinates)
+     * @return command that drives to the supplied pose
+     */
+    public Command driveToPose(Pose2d pose) {
+        return run(coroutine -> {
+            System.out.println("DRIVING TO POSE: " + pose.toString());
+
+            // Resolve target and alliance at command initialization.
+            Pose2d activeGoal = pose;
+
+            // Profile constraints: translation (m/s, m/s²), rotation (rad/s, rad/s²).
+            LinearPath path = new LinearPath(
+                    new TrapezoidProfile.Constraints(TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * 0.8, 5),
+                    new TrapezoidProfile.Constraints(Math.PI, 2.0 * Math.PI));
+
+            PIDController xController = new PIDController(10.0, 1.0, 0.25);
+            PIDController yController = new PIDController(10.0, 1.0, 0.25);
+            PIDController headingController = new PIDController(7, 1.0, 0.25);
+
+            headingController.enableContinuousInput(-Math.PI, Math.PI);
+
+            // Capture starting pose and velocity.
+            Pose2d startPose = estimator.getEstimatedPose();
+            ChassisVelocities startVelocity = getFieldVelocity();
+
+            LinearPath.State startState = new LinearPath.State(
+                    startPose, startVelocity);
+
+            double startTime = Utils.getCurrentTimeSeconds();
+
+            SwerveRequest.ApplyFieldVelocity driveRequest = new SwerveRequest.ApplyFieldVelocity()
+                    .withForwardPerspective(
+                            SwerveRequest.ForwardPerspectiveValue.BlueAlliance)
+                    .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
+
+            System.out.println("Finished at t=0: " + path.isFinished(0));
+
+            // Execute trajectory until its total duration has elapsed.
+            do {
+                double t = Utils.getCurrentTimeSeconds() - startTime;
+
+                LinearPath.State setpoint = path.calculate(
+                        t, startState, activeGoal);
+
+                Pose2d measuredPose = estimator.getEstimatedPose();
+
+                ChassisVelocities feedforward = setpoint.velocity;
+
+                double vx = feedforward.vx
+                        + xController.calculate(
+                                measuredPose.getX(), setpoint.pose.getX());
+
+                double vy = feedforward.vy
+                        + yController.calculate(
+                                measuredPose.getY(), setpoint.pose.getY());
+
+                double omega = feedforward.omega
+                        + headingController.calculate(
+                                measuredPose.getRotation().getRadians(),
+                                setpoint.pose.getRotation().getRadians());
+
+                System.out.println(
+                        "t=" + t +
+                                " | vx=" + vx +
+                                " | vy=" + vy +
+                                " | omega=" + omega);
+
+                setControl(driveRequest.withVelocity(
+                        new ChassisVelocities(vx, vy, omega)));
+
+                coroutine.yield();
+            } while (!path.isFinished(
+                    Utils.getCurrentTimeSeconds() - startTime));
+
+            // Normal completion.
+            setControl(new SwerveRequest.Idle());
+
+        })
+                // Also stop if another command interrupts this one.
+                .whenCanceled(() -> setControl(new SwerveRequest.Idle()))
+                .withPriority(5)
+                .named("Drive To Pose");
+    }
+
+    private void applyPerspective() {
+        if (!m_hasAppliedOperatorPerspective || DriverStationBackend.isDisabled()) {
+            DriverStationBackend.getAlliance().ifPresent(allianceColor -> {
+                setOperatorForwardDirection(
+                        allianceColor == Alliance.RED
+                                ? kRedAlliancePerspectiveRotation
+                                : kBlueAlliancePerspectiveRotation);
+                m_hasAppliedOperatorPerspective = true;
+            });
+        }
+    }
+
+    public Command seedFieldCentricCommand() {
+
+        m_hasAppliedOperatorPerspective = true;
+
+        return run(coroutine -> {
+            System.out.println("Seeding drivetrain");
+            this.seedFieldCentric();
+        })
+                .named("Seed Field Centric");
+    }
+
+    /**
+     * Sets a current limit for the drive motors
+     * 
+     * @param current In amps to supply to each drive motor. -1 for default
+     */
+    public void setDriveCurrentLimit(double supply, double stator) {
+        if (supply == -1) {
+            return;
+        }
+
+        // 1. Get the existing configuration from the motor
+        CurrentLimitsConfigs currentConfigs = new CurrentLimitsConfigs();
+
+        for (int i = 0; i < 4; i++) {
+
+            this.getModule(i).getDriveMotor().getConfigurator().refresh(currentConfigs);
+
+            // 2. Modify only the specific fields you need
+            currentConfigs.SupplyCurrentLimit = supply;
+            currentConfigs.SupplyCurrentLimitEnable = true;
+            currentConfigs.StatorCurrentLimit = stator;
+            currentConfigs.StatorCurrentLimitEnable = true;
+
+            // 3. Apply the updated object back to the motor
+            this.getModule(i).getDriveMotor().getConfigurator().apply(currentConfigs);
+        }
+    }
+
+    /**
+     * Sets a current limit for the steer motors
+     * 
+     * @param current In amps to supply to each steer motor. -1 for default
+     */
+    public void setSteerCurrentLimit(double supply, double stator) {
+        if (supply == -1) {
+            return;
+        }
+
+        // 1. Get the existing configuration from the motor
+        CurrentLimitsConfigs currentConfigs = new CurrentLimitsConfigs();
+
+        for (int i = 0; i < 4; i++) {
+            this.getModule(i).getSteerMotor().getConfigurator().refresh(currentConfigs);
+
+            // 2. Modify only the specific fields you need
+            currentConfigs.SupplyCurrentLimit = supply;
+            currentConfigs.SupplyCurrentLimitEnable = true;
+            currentConfigs.StatorCurrentLimit = stator;
+            currentConfigs.StatorCurrentLimitEnable = true;
+
+            // 3. Apply the updated object back to the motor
+            this.getModule(i).getSteerMotor().getConfigurator().apply(currentConfigs);
+        }
+    }
+
+    private Rotation2d getGyroscopeRotation() {
+        return Rotation2d.fromDegrees(getState().Pose.getRotation().getDegrees());
+    }
+
+    public ChassisVelocities getChassisVelocity() {
+        return getKinematics().toChassisVelocities(getState().ModuleVelocities);
+    }
+
+    public ChassisVelocities getFieldVelocity() {
+        return getChassisVelocity().toFieldRelative(getGyroscopeRotation());
+    }
+
+    private SwerveModulePosition[] getSwerveModulePositions() {
+        SwerveModulePosition[] smp = new SwerveModulePosition[4];
+        @SuppressWarnings("rawtypes")
+        SwerveModule[] sms = getModules();
+        for (int i = 0; i < 4; i++) {
+            smp[i] = sms[i].getPosition(false);
+        }
+        return smp;
+    }
+
+    public void passGlobalEstimates(List<PoseEstimateValue> estimates) {
+        globalEstimates = estimates;
+    }
+}
