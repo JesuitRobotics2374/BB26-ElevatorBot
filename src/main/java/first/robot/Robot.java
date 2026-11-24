@@ -46,6 +46,7 @@ public class Robot extends OpModeRobot {
     // Update vision
     drivetrain.passGlobalEstimates(vision.getGlobalFieldPoses());
     elevator.updateAll();
+    arm.updateAll();
 
 
     // Update telemetry
