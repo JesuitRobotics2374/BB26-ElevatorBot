@@ -4,11 +4,6 @@
 
 package first.robot.constants;
 
-import static org.wpilib.units.Units.Degrees;
-
-import first.robot.mechanisms.ArmMechanism;
-import org.wpilib.units.measure.Angle;
-
 /**
  * Constants for the {@link Arm}
  *
@@ -20,10 +15,10 @@ import org.wpilib.units.measure.Angle;
 public final class ArmConstants {
   private ArmConstants() {}
 
-  public final static double HOMING_VOLTAGE = 1;
+  public final static double HOMING_VOLTAGE = -1;
 
-  public final static double MIN_POS = -1000000; //CHANGE LATER
-  public final static double MAX_POS = 1000000;
+  public final static double MIN_POS = 0.1;
+  public final static double MAX_POS = 2.7;
 
-  public final static double INTAKE_SPEED = 20;
+  public final static double INTAKE_SPEED = -20;
 }

@@ -8,6 +8,8 @@ import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.TalonFXSConfiguration;
+import com.ctre.phoenix6.signals.InvertedValue;
+import com.ctre.phoenix6.signals.MotorArrangementValue;
 
 /** Add your docs here. */
 public class Configs {
@@ -43,9 +45,12 @@ public class Configs {
         slot0Configs.kI = 0.01;
         slot0Configs.kD = 0.1;
 
-        motionMagicConfigs.MotionMagicCruiseVelocity = 360; // Target velocity in rps
+        motionMagicConfigs.MotionMagicCruiseVelocity = 25; // Target velocity in rps
         motionMagicConfigs.MotionMagicAcceleration = 380; // Target acceleration in rps/s
         motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
+
+        armConfiguration.Commutation.MotorArrangement = MotorArrangementValue.Minion_JST; 
+        armConfiguration.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
 
         return armConfiguration;
     }

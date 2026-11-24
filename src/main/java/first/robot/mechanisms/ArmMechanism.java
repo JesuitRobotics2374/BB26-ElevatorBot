@@ -179,7 +179,7 @@ public class ArmMechanism implements Mechanism {
 
             if (!isIntaking) {
                 isIntaking = true;
-                m_request = new MotionMagicVelocityVoltage(-ArmConstants.INTAKE_SPEED);
+                m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
                 intakeMotor.setControl(m_request);
             } else {
                 isIntaking = false;
