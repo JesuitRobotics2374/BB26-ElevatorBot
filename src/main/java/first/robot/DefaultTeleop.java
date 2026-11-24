@@ -1,0 +1,79 @@
+package first.robot;
+
+import org.wpilib.command3.Trigger;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.opmode.OpMode;
+import org.wpilib.opmode.Teleop;
+
+import first.robot.constants.ArmConstants;
+import first.robot.constants.DriveConstants;
+
+@Teleop
+public class DefaultTeleop implements OpMode {
+
+    protected final Robot robot;
+
+    public DefaultTeleop(Robot robot) {
+        this.robot = robot;
+
+        setDefaultCommands();
+        configureDefaultBindings();
+    }
+
+    protected final void setDefaultCommands() {
+        robot.drivetrain.setDefaultCommand(robot.drivetrain.applyRequest(() -> {
+            double driverVelocityX = robot.driveController.getLeftY();
+            double driverVelocityY = robot.driveController.getLeftX();
+            double driverRotationalRate = -robot.driveController.getRightX();
+
+            double attenuation = 1 - Math.abs(0.5 * (robot.driveController.getRightTrigger()));
+
+            return DriveConstants.DRIVE_REQUEST
+                    .withVelocityX(-driverVelocityX * attenuation)
+                    .withVelocityY(-driverVelocityY * attenuation)
+                    .withRotationalRate(driverRotationalRate * attenuation);
+        }));
+    }
+
+    protected final void configureDefaultBindings() {
+        // Reset field-centric heading
+        new Trigger(robot.driveController.view())
+                .onTrue(robot.drivetrain.seedFieldCentricCommand());
+
+        // Drive to a test pose
+        Pose2d pose = new Pose2d(4, 0.6, new Rotation2d(0));
+
+        new Trigger(robot.driveController.b())
+                .onTrue(robot.drivetrain.driveToPose(pose));
+
+        robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75));
+        robot.operatorController.dpadRight().onTrue(robot.elevator.moveToPosition(50));
+        robot.operatorController.dpadLeft().onTrue(robot.elevator.moveToPosition(25));
+        robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0));
+
+        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(5));
+        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-5.0));
+
+        robot.operatorController.view().onTrue(robot.elevator.homingElevator());
+
+        robot.operatorController.a().onTrue(robot.arm.intake());
+        robot.operatorController.x().onTrue(robot.arm.outtake());
+        robot.operatorController.b().onTrue(robot.arm.zeroArm());
+        robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(1.0));
+        robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(-1.0));
+
+        // robot.operatorController.dpadRight().onTrue(robot.arm.moveToPosition(ArmConstants.MAX_POS)); // experimental
+        //                                                                                              // values
+        // robot.operatorController.dpadLeft().onTrue(robot.arm.moveToPosition(ArmConstants.MIN_POS));
+        // robot.operatorController.dpadDown()
+        //         .onTrue(robot.arm.moveToPosition(((ArmConstants.MAX_POS + ArmConstants.MIN_POS) / 2)));
+
+    }
+
+    @Override
+    public void periodic() {
+
+    }
+
+}

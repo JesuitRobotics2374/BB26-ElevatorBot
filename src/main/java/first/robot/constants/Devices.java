@@ -1,5 +1,18 @@
+// Copyright (c) FIRST and other WPILib contributors.
+// Open Source Software; you can modify and/or share it under the terms of
+// the WPILib BSD license file in the root directory of this project.
+
 package first.robot.constants;
 
-public class Devices {
-    
+import com.ctre.phoenix6.CANBus;
+
+/** Add your docs here. */
+public final class Devices {
+    public static final CANBus CANBUS = new CANBus("can_s0");
+
+    public static final int ELEVATOR_MOTOR_1_ID = 31; 
+    public static final int ELEVATOR_MOTOR_2_ID = 32;
+
+    public static final int ARM_MOTOR_ID = 42; //
+    public static final int INTAKE_MOTOR_ID = 43; // forwards and backwards motion of the arm
 }
