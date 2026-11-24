@@ -27,6 +27,8 @@ public class ArmMechanism implements Mechanism {
     private boolean isIntaking; // Whether arm is intaking or not
     private double currentPosition; // the position of the arm currently
 
+    private boolean doPulse; // whether to pulse the intake
+
     // public final DoubleLogEntry voltageArmLog;
     // public final DoubleLogEntry voltageIntakeLog;
 
@@ -181,10 +183,13 @@ public class ArmMechanism implements Mechanism {
                 isIntaking = true;
                 m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
                 intakeMotor.setControl(m_request);
+                doPulse = true;
             } else {
                 isIntaking = false;
                 m_request = new MotionMagicVelocityVoltage(0);
                 intakeMotor.setControl(m_request);
+                doPulse = false;
+                clock = 0;
             }
 
             return;
@@ -205,10 +210,14 @@ public class ArmMechanism implements Mechanism {
                 isIntaking = true;
                 m_request = new MotionMagicVelocityVoltage(-ArmConstants.INTAKE_SPEED);
                 intakeMotor.setControl(m_request);
+                doPulse = false;
+                clock = 0;
             } else {
                 isIntaking = false;
                 m_request = new MotionMagicVelocityVoltage(0);
                 intakeMotor.setControl(m_request);
+                doPulse = false;
+                clock = 0;
             }
 
             coroutine.park();
@@ -250,22 +259,36 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public boolean getIsIntaking() {
-        if (armMotor.getRotorVelocity().getValueAsDouble() > 0) {
+        if (intakeMotor.getRotorVelocity().getValueAsDouble() > 0) {
             return true;
         }
         return false;
     }
 
-    public void updateValues() {
+    private int clock;
+    public void updateAll() {
         statorCurrent = armMotor.getStatorCurrent().getValueAsDouble();
         supplyCurrent = armMotor.getSupplyCurrent().getValueAsDouble();
         voltageArm = armMotor.getMotorVoltage().getValueAsDouble();
         voltageIntake = intakeMotor.getMotorVoltage().getValueAsDouble();
+
+        
+        if (doPulse) {
+            if (clock++ > 15) {
+                doPulse = false;
+                clock = 0;
+
+                MotionMagicVelocityVoltage m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
+                intakeMotor.setControl(m_request);
+            }
+            else {
+                intakeMotor.setControl(new MotionMagicVelocityVoltage(0));
+            }
+        }
 
         // statorCurrentLog.append(statorCurrent);
         // supplyCurrentLog.append(supplyCurrent);
         // voltageArmLog.append(voltageArm);
         // voltageIntakeLog.append(voltageIntake);
     }
-
 }
