@@ -41,16 +41,16 @@ public class DefaultTeleop implements OpMode {
         new Trigger(robot.driveController.view())
                 .onTrue(robot.drivetrain.seedFieldCentricCommand());
 
-        // Drive to a test pose
-        Pose2d pose = new Pose2d(4, 0.6, new Rotation2d(0));
+        // // Drive to a test pose
+        // Pose2d pose = new Pose2d(4, 0.6, new Rotation2d(0));
 
-        new Trigger(robot.driveController.b())
-                .onTrue(robot.drivetrain.driveToPose(pose));
+        // new Trigger(robot.driveController.b())
+        //         .onTrue(robot.drivetrain.driveToPose(pose));
 
-        // robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75));
+        robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75));
         // robot.operatorController.dpadRight().onTrue(robot.elevator.moveToPosition(50));
         // robot.operatorController.dpadLeft().onTrue(robot.elevator.moveToPosition(25));
-        // robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0));
+        robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0));
 
         robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(5));
         robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-5.0));
@@ -66,8 +66,8 @@ public class DefaultTeleop implements OpMode {
         robot.operatorController.dpadRight().onTrue(robot.arm.moveToPosition(ArmConstants.MAX_POS)); // experimental
                                                                                                      // values
         robot.operatorController.dpadLeft().onTrue(robot.arm.moveToPosition(ArmConstants.MIN_POS));
-        robot.operatorController.dpadDown()
-                .onTrue(robot.arm.moveToPosition(((ArmConstants.MAX_POS + ArmConstants.MIN_POS) / 2)));
+        // robot.operatorController.dpadDown()
+                // .onTrue(robot.arm.moveToPosition(((ArmConstants.MAX_POS + ArmConstants.MIN_POS) / 2)));
 
     }
 

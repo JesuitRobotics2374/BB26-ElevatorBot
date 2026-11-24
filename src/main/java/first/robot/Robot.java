@@ -16,6 +16,7 @@ import first.robot.mechanisms.vision.VisionMechanism;
 
 import org.wpilib.framework.OpModeRobot;
 import org.wpilib.system.DataLogManager;
+import org.wpilib.system.RobotController;
 import org.wpilib.telemetry.Telemetry;
 
 @Logged
@@ -51,7 +52,7 @@ public class Robot extends OpModeRobot {
     Telemetry.log("RobotPose", drivetrain.estimator.getEstimatedPose());
     Telemetry.log("RobotVel", drivetrain.getChassisVelocity());
 
-    // Telemetry.log("Voltage", RobotController.getBatteryVoltage());
+    Telemetry.log("Voltage", RobotController.getBatteryVoltage());
     
     // Run the scheduler to poll triggers and execute our commands.
     scheduler.run();

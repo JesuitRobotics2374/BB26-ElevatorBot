@@ -17,7 +17,7 @@ public final class ArmConstants {
 
   public final static double HOMING_VOLTAGE = -1;
 
-  public final static double MIN_POS = 0.1;
+  public final static double MIN_POS = 0.5;
   public final static double MAX_POS = 2.7;
 
   public final static double INTAKE_SPEED = -20;

@@ -43,8 +43,8 @@ public class ElevatorMechanism implements Mechanism {
      * Constructor for Elevator.
      */
     public ElevatorMechanism() {
-        this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS);
-        this.elevatorMotor2 = new TalonFX(Devices.ELEVATOR_MOTOR_2_ID, Devices.CANBUS);
+        this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS_s1);
+        this.elevatorMotor2 = new TalonFX(Devices.ELEVATOR_MOTOR_2_ID, Devices.CANBUS_s1);
 
         var log = Robot.dataLog;
 

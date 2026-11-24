@@ -8,7 +8,8 @@ import com.ctre.phoenix6.CANBus;
 
 /** Add your docs here. */
 public final class Devices {
-    public static final CANBus CANBUS = new CANBus("can_s0");
+    public static final CANBus CANBUS_s0 = new CANBus("can_s0");
+    public static final CANBus CANBUS_s1 = new CANBus("can_s1");
 
     public static final int ELEVATOR_MOTOR_1_ID = 31; 
     public static final int ELEVATOR_MOTOR_2_ID = 32;

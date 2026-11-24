@@ -39,8 +39,8 @@ public class ArmMechanism implements Mechanism {
     private double voltageIntake; // voltage of arm motor 2
 
     public ArmMechanism() {
-        this.armMotor = new TalonFXS(Devices.ARM_MOTOR_ID, Devices.CANBUS);
-        this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS);
+        this.armMotor = new TalonFXS(Devices.ARM_MOTOR_ID, Devices.CANBUS_s1);
+        this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS_s1);
 
         TalonFXSConfiguration armConfiguration = Configs.getArmConfiguration();
         TalonFXConfiguration intakeConfiguration = Configs.getIntakeConfiguration();
