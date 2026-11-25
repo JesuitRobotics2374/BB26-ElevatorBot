@@ -36,13 +36,11 @@ public class DefaultTeleop implements OpMode {
         }));
 
         robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
-        robot.intake.setDefaultCommand(robot.intake.pulseCommand());
     }
 
     protected final void configureDefaultBindings() {
         // Reset field-centric heading
-        new Trigger(robot.driveController.view())
-                .onTrue(robot.drivetrain.seedFieldCentricCommand());
+        robot.driveController.view().onTrue(robot.drivetrain.seedFieldCentricCommand());
 
         // // Drive to a test pose
         // Pose2d pose = new Pose2d(4, 0.6, new Rotation2d(0));
@@ -55,16 +53,16 @@ public class DefaultTeleop implements OpMode {
         // robot.operatorController.dpadLeft().onTrue(robot.elevator.moveToPosition(25));
         robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0));
 
-        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(5));
-        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-5.0));
+        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
+        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
 
         robot.operatorController.view().onTrue(robot.elevator.homingElevator());
 
         robot.operatorController.a().onTrue(robot.intake.intake());
         robot.operatorController.x().onTrue(robot.intake.outtake());
         robot.operatorController.b().onTrue(robot.arm.zeroArm());
-        robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(1.0));
-        robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(-1.0));
+        robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
+        robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
 
         robot.operatorController.dpadRight().onTrue(robot.arm.moveToPosition(ArmConstants.MAX_POS)); // experimental
                                                                                                      // values

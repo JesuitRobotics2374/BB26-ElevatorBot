@@ -32,11 +32,6 @@ public class Configs {
         motionMagicConfigs.MotionMagicAcceleration = 380;
         motionMagicConfigs.MotionMagicJerk = 1500;
 
-        elevatorConfigs.CurrentLimits.SupplyCurrentLimitEnable = true;
-        elevatorConfigs.CurrentLimits.SupplyCurrentLimit = SUPPLY;
-        elevatorConfigs.CurrentLimits.StatorCurrentLimitEnable = true;
-        elevatorConfigs.CurrentLimits.StatorCurrentLimit = STATOR;
-
         return elevatorConfigs;
     }
 
@@ -83,11 +78,6 @@ public class Configs {
         motionMagicConfigs.MotionMagicCruiseVelocity = 360; // Target velocity in rps
         motionMagicConfigs.MotionMagicAcceleration = 380; // Target acceleration in rps/s
         motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
-
-        intakeConfiguration.CurrentLimits.SupplyCurrentLimitEnable = true;
-        intakeConfiguration.CurrentLimits.SupplyCurrentLimit = SUPPLY;
-        intakeConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;
-        intakeConfiguration.CurrentLimits.StatorCurrentLimit = STATOR;
 
         return intakeConfiguration;
     }
