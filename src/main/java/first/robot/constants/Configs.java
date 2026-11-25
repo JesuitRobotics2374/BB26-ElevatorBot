@@ -40,7 +40,7 @@ public class Configs {
         Slot0Configs slot0Configs = armConfiguration.Slot0;
         MotionMagicConfigs motionMagicConfigs = armConfiguration.MotionMagic;
 
-        slot0Configs.kG = 0.2; // Output of voltage to overcome gravity
+        slot0Configs.kS = 0.2; // Static gain to overcome static friction, perhaps not needed
         slot0Configs.kV = 0.1; // Output per unit target velocity, perhaps not needed
         slot0Configs.kA = 0.01; // Output per unit target acceleration, perhaps not needed
         slot0Configs.kP = 1.6; // Controls the response to position error—how much the motor reacts to the
@@ -68,7 +68,7 @@ public class Configs {
         Slot0Configs slot0Configs = intakeConfiguration.Slot0;
         MotionMagicConfigs motionMagicConfigs = intakeConfiguration.MotionMagic;
 
-        slot0Configs.kG = 0; // Output of voltage to overcome gravity
+        slot0Configs.kS = 0; // Static gain to overcome static friction, perhaps not needed
         slot0Configs.kV = 0.11; // Output per unit target velocity, perhaps not needed
         slot0Configs.kP = 0.1; // Controls the response to position error—how much the motor reacts to the
                                // difference between the current position and the target position.
