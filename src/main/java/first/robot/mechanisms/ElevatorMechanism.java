@@ -157,10 +157,11 @@ public class ElevatorMechanism implements Mechanism {
             elevatorMotor1.setVoltage(-ElevatorConstants.ELEVATOR_HOMING_VOLTAGE);
 
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
-            elevatorMotor1.setPosition(0.0);
 
             elevatorMotor1.setVoltage(0.0);
+
             System.out.println("Max Height (rotations): " + elevatorMotor1.getPosition());
+            
             coroutine.park();
         })
         .named("Find Max");
