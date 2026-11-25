@@ -40,6 +40,9 @@ public class ArmMechanism implements Mechanism {
     private double voltageArm; // voltage of elevator motors, updated periodically
     private double voltageIntake; // voltage of arm motor 2
 
+    /**
+     * Constructor for the ArmMechanism
+     */
     public ArmMechanism() {
         this.armMotor = new TalonFXS(Devices.ARM_MOTOR_ID, Devices.CANBUS_s1);
         this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS_s1);
@@ -70,8 +73,8 @@ public class ArmMechanism implements Mechanism {
      */
     public Command moveToPosition(double newPos) {
         return run(coroutine -> {
-            targetPos = newPos;
-            
+            targetPos = Math.clamp(newPos, ArmConstants.MIN_POS, ArmConstants.MAX_POS);
+
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             armMotor.setControl(m_request);
             coroutine.waitUntil(() -> atPosition(targetPos)); // framework
@@ -81,6 +84,11 @@ public class ArmMechanism implements Mechanism {
                 .named("Move Forward");
     }
 
+    /**
+     * Changes position of arm by delta. Positive delta moves arm out, and negative delta moves arm in. (I think)
+     * @param delta
+     * @return Command to change position of arm by delta
+     */
     public Command changePosition(double delta) {
         return run(coroutine -> {
             targetPos = Math.clamp(armMotor.getPosition().getValueAsDouble() + delta, ArmConstants.MIN_POS, ArmConstants.MAX_POS);
@@ -138,31 +146,46 @@ public class ArmMechanism implements Mechanism {
             targetPos = 0.0;
             armMotor.setVoltage(0.0);
             currentPosition = 0;
-
+            
             return;
         })
         .named("Zero Arm");
     }
-        public Command findMax() {
+    
+    /**
+     * Raises the arm until the current spike. It will print out the max position. Should only be used to debug.
+     * @return Command to find the max position of the arm
+     */
+    public Command findMax() {
         double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
         double spikeChange = 1.0;
         return run(coroutine -> {
             armMotor.setVoltage(-ArmConstants.HOMING_VOLTAGE);
 
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
-            armMotor.setPosition(0.0);
 
             armMotor.setVoltage(0.0);
-            System.out.println("Max Height (rotations): " + armMotor.getPosition());
+            System.out.println("Max Position (rotations): " + armMotor.getPosition());
             coroutine.park();
         })
-        .named("Find Max");
+                .named("Find Max");
     }
 
+    /**
+     * Checks if the arm is at the specified position.
+     * @param newPos The target position to check.
+     * @return true if the arm is at the target position, false otherwise.
+     */
     private boolean atPosition(double newPos) {
-        return Math.abs(armMotor.getPosition().getValueAsDouble() - newPos) <= 0.4;
+        return Math.abs(armMotor.getPosition().getValueAsDouble() - newPos) <= 0.05;
     }
 
+    /**
+     * Checks if the arm is stalled.
+     * @param initialCurrent The initial current value.
+     * @param spikeChange The change in current that indicates stalling.
+     * @return true if the arm is stalled, false otherwise.
+     */
     public boolean isStalled(double initialCurrent, double spikeChange) {
         double error = 0.05;
         boolean isStalled1 = armMotor.getStatorCurrent().getValueAsDouble() - initialCurrent >= spikeChange
@@ -266,6 +289,11 @@ public class ArmMechanism implements Mechanism {
     }
 
     private int clock;
+
+    /**
+     * Updates the current, voltage, and other relevant data for the arm mechanism.
+     * This method should be called periodically to keep the data up-to-date.
+     */
     public void updateAll() {
         statorCurrent = armMotor.getStatorCurrent().getValueAsDouble();
         supplyCurrent = armMotor.getSupplyCurrent().getValueAsDouble();

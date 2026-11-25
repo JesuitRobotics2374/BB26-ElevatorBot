@@ -21,6 +21,13 @@ public class DefaultTeleop implements OpMode {
         configureDefaultBindings();
     }
 
+    @Override
+    public void start() {
+        robot.arm.zeroArm();
+        robot.arm.moveToPosition(1.0);
+        robot.elevator.homingElevator(); //SWITCH TO AUTO WHEN AUTO IS DONE
+    }
+
     protected final void setDefaultCommands() {
         robot.drivetrain.setDefaultCommand(robot.drivetrain.applyRequest(() -> {
             double driverVelocityX = robot.driveController.getLeftY();
