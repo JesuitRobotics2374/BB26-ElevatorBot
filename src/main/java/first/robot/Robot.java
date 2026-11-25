@@ -11,6 +11,7 @@ import org.wpilib.epilogue.Logged;
 import first.robot.constants.TunerConstants;
 import first.robot.mechanisms.ArmMechanism;
 import first.robot.mechanisms.ElevatorMechanism;
+import first.robot.mechanisms.IntakeMechanism;
 import first.robot.mechanisms.drive.DriveMechanism;
 import first.robot.mechanisms.vision.VisionMechanism;
 
@@ -26,6 +27,7 @@ public class Robot extends OpModeRobot {
   public final VisionMechanism vision = new VisionMechanism();
   public final ElevatorMechanism elevator = new ElevatorMechanism();
   public final ArmMechanism arm = new ArmMechanism();
+  public final IntakeMechanism intake = new IntakeMechanism();
 
   // Store the scheduler in a field for Epilogue to pick up and log for us
   private final Scheduler scheduler = Scheduler.getDefault();
@@ -47,7 +49,6 @@ public class Robot extends OpModeRobot {
     drivetrain.passGlobalEstimates(vision.getGlobalFieldPoses());
     elevator.updateAll();
     arm.updateAll();
-
 
     // Update telemetry
     Telemetry.log("RobotPose", drivetrain.estimator.getEstimatedPose());

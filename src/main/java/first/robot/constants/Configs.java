@@ -13,6 +13,9 @@ import com.ctre.phoenix6.signals.MotorArrangementValue;
 
 /** Add your docs here. */
 public class Configs {
+    public static final double SUPPLY = 70;
+    public static final double STATOR = 60;
+
     public static TalonFXConfiguration getElevatorConfiguration() {
         TalonFXConfiguration elevatorConfigs = new TalonFXConfiguration();
         Slot0Configs slot0Configs = elevatorConfigs.Slot0;
@@ -49,8 +52,13 @@ public class Configs {
         motionMagicConfigs.MotionMagicAcceleration = 380; // Target acceleration in rps/s
         motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
 
-        armConfiguration.Commutation.MotorArrangement = MotorArrangementValue.Minion_JST; 
+        armConfiguration.Commutation.MotorArrangement = MotorArrangementValue.Minion_JST;
         armConfiguration.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
+        
+        armConfiguration.CurrentLimits.SupplyCurrentLimitEnable = true;
+        armConfiguration.CurrentLimits.SupplyCurrentLimit = SUPPLY;
+        armConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;
+        armConfiguration.CurrentLimits.StatorCurrentLimit = STATOR;
 
         return armConfiguration;
     }
