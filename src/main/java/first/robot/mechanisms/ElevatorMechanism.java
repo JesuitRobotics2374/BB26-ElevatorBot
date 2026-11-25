@@ -50,6 +50,7 @@ public class ElevatorMechanism implements Mechanism {
 
         TalonFXConfiguration elevatorConfigs = Configs.getElevatorConfiguration();
         elevatorMotor1.getConfigurator().apply(elevatorConfigs);
+        elevatorMotor2.getConfigurator().apply(elevatorConfigs);
         elevatorMotor1.configNeutralMode(NeutralModeValue.Brake);
 
         elevatorMotor2.setControl(new Follower(Devices.ELEVATOR_MOTOR_1_ID, MotorAlignmentValue.Opposed));
