@@ -28,7 +28,7 @@ public class Configs {
         slot0Configs.kI = 0.01;
         slot0Configs.kD = 0.1;
 
-        motionMagicConfigs.MotionMagicCruiseVelocity = 360;
+        motionMagicConfigs.MotionMagicCruiseVelocity = 100;
         motionMagicConfigs.MotionMagicAcceleration = 380;
         motionMagicConfigs.MotionMagicJerk = 1500;
 

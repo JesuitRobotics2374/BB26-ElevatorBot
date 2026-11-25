@@ -50,6 +50,7 @@ public class ElevatorMechanism implements Mechanism {
 
         TalonFXConfiguration elevatorConfigs = Configs.getElevatorConfiguration();
         elevatorMotor1.getConfigurator().apply(elevatorConfigs);
+        elevatorMotor2.getConfigurator().apply(elevatorConfigs);
         elevatorMotor1.configNeutralMode(NeutralModeValue.Brake);
 
         elevatorMotor2.setControl(new Follower(Devices.ELEVATOR_MOTOR_1_ID, MotorAlignmentValue.Opposed));
@@ -156,10 +157,11 @@ public class ElevatorMechanism implements Mechanism {
             elevatorMotor1.setVoltage(-ElevatorConstants.ELEVATOR_HOMING_VOLTAGE);
 
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
-            elevatorMotor1.setPosition(0.0);
 
             elevatorMotor1.setVoltage(0.0);
+
             System.out.println("Max Height (rotations): " + elevatorMotor1.getPosition());
+            
             coroutine.park();
         })
         .named("Find Max");
