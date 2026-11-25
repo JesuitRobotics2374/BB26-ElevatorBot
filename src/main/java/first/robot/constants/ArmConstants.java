@@ -4,6 +4,10 @@
 
 package first.robot.constants;
 
+import org.wpilib.units.measure.Distance;
+
+import com.ctre.phoenix6.StatusSignal;
+
 /**
  * Constants for the {@link Arm}
  *
@@ -21,4 +25,6 @@ public final class ArmConstants {
   public final static double MAX_POS = 2.7;
 
   public final static double INTAKE_SPEED = -20;
+
+  public static final double MIN_PULSE_DISTANCE = 0.01;
 }

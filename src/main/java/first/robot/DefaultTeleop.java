@@ -34,6 +34,9 @@ public class DefaultTeleop implements OpMode {
                     .withVelocityY(-driverVelocityY * attenuation)
                     .withRotationalRate(driverRotationalRate * attenuation);
         }));
+
+        robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
+        robot.intake.setDefaultCommand(robot.intake.pulseCommand());
     }
 
     protected final void configureDefaultBindings() {
@@ -57,8 +60,8 @@ public class DefaultTeleop implements OpMode {
 
         robot.operatorController.view().onTrue(robot.elevator.homingElevator());
 
-        robot.operatorController.a().onTrue(robot.arm.intake());
-        robot.operatorController.x().onTrue(robot.arm.outtake());
+        robot.operatorController.a().onTrue(robot.intake.intake());
+        robot.operatorController.x().onTrue(robot.intake.outtake());
         robot.operatorController.b().onTrue(robot.arm.zeroArm());
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(-1.0));

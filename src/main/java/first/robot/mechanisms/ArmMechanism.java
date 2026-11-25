@@ -1,14 +1,13 @@
 package first.robot.mechanisms;
 
 import first.robot.constants.Devices;
+import first.robot.Robot;
 import first.robot.constants.ArmConstants;
 import first.robot.constants.Configs;
 
-import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.TalonFXSConfiguration;
-import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.hardware.TalonFXS;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
@@ -16,50 +15,44 @@ import static org.wpilib.units.Units.Seconds;
 
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
+import org.wpilib.datalog.DoubleLogEntry;
 import org.wpilib.units.measure.Time;
 
 public class ArmMechanism implements Mechanism {
 
     private TalonFXS armMotor;
-    private TalonFX intakeMotor;
 
     private double targetPos; // target arm Position (placeholder)
     private boolean isIntaking; // Whether arm is intaking or not
     private double currentPosition; // the position of the arm currently
 
-    private boolean doPulse; // whether to pulse the intake
+    public final DoubleLogEntry voltageArmLog;
 
-    // public final DoubleLogEntry voltageArmLog;
-    // public final DoubleLogEntry voltageIntakeLog;
-
-    // public final DoubleLogEntry statorCurrentLog;
-    // public final DoubleLogEntry supplyCurrentLog;
+    public final DoubleLogEntry statorCurrentLog;
+    public final DoubleLogEntry supplyCurrentLog;
 
     private double statorCurrent; // stator current of elevator motors, updated periodically
     private double supplyCurrent; // supply current of elevator motors, updated periodically
     private double voltageArm; // voltage of elevator motors, updated periodically
-    private double voltageIntake; // voltage of arm motor 2
 
     public ArmMechanism() {
         this.armMotor = new TalonFXS(Devices.ARM_MOTOR_ID, Devices.CANBUS_s1);
-        this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS_s1);
 
         TalonFXSConfiguration armConfiguration = Configs.getArmConfiguration();
         TalonFXConfiguration intakeConfiguration = Configs.getIntakeConfiguration();
         armMotor.getConfigurator().apply(armConfiguration);
         armMotor.configNeutralMode(NeutralModeValue.Brake);
-        intakeMotor.getConfigurator().apply(intakeConfiguration);
-        intakeMotor.configNeutralMode(NeutralModeValue.Brake);
+        
+        var log = Robot.dataLog;
 
-        // voltageArmLog = new DoubleLogEntry(null, "voltage/log");
-        // voltageIntakeLog = new DoubleLogEntry(null, "voltage/log");
+        voltageArmLog = new DoubleLogEntry(log, "voltage/log");
 
-        // statorCurrentLog = new DoubleLogEntry(null, "stator/log");
-        // supplyCurrentLog = new DoubleLogEntry(null, "supply/log");
+        statorCurrentLog = new DoubleLogEntry(log, "stator/log");
+        supplyCurrentLog = new DoubleLogEntry(log, "supply/log");
 
         isIntaking = false;
-
     }
+
     /* use waitUntill for moveToPosition, holdPosition, zeroArm  & intake. 
      */ 
     /**
@@ -116,12 +109,7 @@ public class ArmMechanism implements Mechanism {
     /**
      * finding minimum arm position
      * 
-     * @return
-     
-       // -Uses current spikes
-
      */
-
     public Command zeroArm() {
         return run(coroutine -> {
             double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
@@ -171,61 +159,6 @@ public class ArmMechanism implements Mechanism {
     }
 
     /**
-     * intake at a set speed
-     * 
-     * @return
-     */
-    public Command intake() {
-        return run(coroutine -> {
-            MotionMagicVelocityVoltage m_request;
-
-            if (!isIntaking) {
-                isIntaking = true;
-                m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
-                intakeMotor.setControl(m_request);
-                doPulse = true;
-            } else {
-                isIntaking = false;
-                m_request = new MotionMagicVelocityVoltage(0);
-                intakeMotor.setControl(m_request);
-                doPulse = false;
-                clock = 0;
-            }
-
-            return;
-        })
-        .named("Intake");
-    }
-
-        /**
-     * intake at a set speed
-     * 
-     * @return
-     */
-    public Command outtake() {
-        return run(coroutine -> {
-            MotionMagicVelocityVoltage m_request = new MotionMagicVelocityVoltage(-ArmConstants.INTAKE_SPEED);
-            
-            if (!isIntaking) {
-                isIntaking = true;
-                m_request = new MotionMagicVelocityVoltage(-ArmConstants.INTAKE_SPEED);
-                intakeMotor.setControl(m_request);
-                doPulse = false;
-                clock = 0;
-            } else {
-                isIntaking = false;
-                m_request = new MotionMagicVelocityVoltage(0);
-                intakeMotor.setControl(m_request);
-                doPulse = false;
-                clock = 0;
-            }
-
-            coroutine.park();
-        })
-        .named("Intake");
-    }
-
-    /**
      * return target position
      * 
      * @param getNewTargetPos
@@ -253,42 +186,16 @@ public class ArmMechanism implements Mechanism {
         return armMotor.getVelocity().getValueAsDouble();
     }
 
-    /**
-     * return IsIntaking
-     * 
-     * @return
-     */
-    public boolean getIsIntaking() {
-        if (intakeMotor.getRotorVelocity().getValueAsDouble() > 0) {
-            return true;
-        }
-        return false;
-    }
-
     private int clock;
     public void updateAll() {
+        currentPosition = armMotor.getPosition().getValueAsDouble();
+
         statorCurrent = armMotor.getStatorCurrent().getValueAsDouble();
         supplyCurrent = armMotor.getSupplyCurrent().getValueAsDouble();
         voltageArm = armMotor.getMotorVoltage().getValueAsDouble();
-        voltageIntake = intakeMotor.getMotorVoltage().getValueAsDouble();
 
-        
-        if (doPulse) {
-            if (clock++ > 15) {
-                doPulse = false;
-                clock = 0;
-
-                MotionMagicVelocityVoltage m_request = new MotionMagicVelocityVoltage(ArmConstants.INTAKE_SPEED);
-                intakeMotor.setControl(m_request);
-            }
-            else {
-                intakeMotor.setControl(new MotionMagicVelocityVoltage(0));
-            }
-        }
-
-        // statorCurrentLog.append(statorCurrent);
-        // supplyCurrentLog.append(supplyCurrent);
-        // voltageArmLog.append(voltageArm);
-        // voltageIntakeLog.append(voltageIntake);
+        statorCurrentLog.append(statorCurrent);
+        supplyCurrentLog.append(supplyCurrent);
+        voltageArmLog.append(voltageArm);
     }
 }

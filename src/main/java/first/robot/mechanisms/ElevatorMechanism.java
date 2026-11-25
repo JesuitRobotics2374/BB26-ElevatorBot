@@ -222,7 +222,5 @@ public class ElevatorMechanism implements Mechanism {
         statorCurrentLog.append(statorCurrent);
         supplyCurrentLog.append(supplyCurrent);
         velocityLog.append(velocity);
-
-        //System.out.println("Elevator Position: " + elevatorPos);
     }
 }
