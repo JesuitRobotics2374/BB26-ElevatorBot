@@ -32,12 +32,12 @@ public class DefaultTeleop implements OpMode {
             double driverVelocityY = robot.driveController.getLeftX();
             double driverRotationalRate = -robot.driveController.getRightX();
 
-            double attenuation = 1;
+            double attenuation = 1 - Math.abs(0.5 * (robot.driveController.getRightTrigger()));
 
             return DriveConstants.DRIVE_REQUEST
-                    .withVelocityX(-driverVelocityX * attenuation)
-                    .withVelocityY(-driverVelocityY * attenuation)
-                    .withRotationalRate(driverRotationalRate * attenuation);
+                    .withVelocityX(-driverVelocityX * DriveConstants.MAX_SPEED * attenuation)
+                    .withVelocityY(-driverVelocityY * DriveConstants.MAX_SPEED * attenuation)
+                    .withRotationalRate(driverRotationalRate * DriveConstants.MAX_ANGULAR_RATE * attenuation);
         }));
 
         robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
@@ -53,24 +53,25 @@ public class DefaultTeleop implements OpMode {
         // new Trigger(robot.driveController.b())
         //         .onTrue(robot.drivetrain.driveToPose(pose));
 
-        robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75));
-        // robot.operatorController.dpadRight().onTrue(robot.elevator.moveToPosition(50));
-        robot.operatorController.menu().onTrue(robot.elevator.moveToPosition(25));
-        robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0));
+        robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75)
+            .alongWith(robot.arm.moveToPosition(ArmConstants.MAX_POS))
+            .named("Scoring Position"));
 
-        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(20));
-        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-20.0));
+        robot.operatorController.dpadRight().onTrue(robot.elevator.moveToPosition(25)
+            .alongWith(robot.arm.moveToPosition(ArmConstants.MIN_POS))
+            .named("Driving Position")); 
 
-        robot.operatorController.view().onTrue(robot.elevator.homingElevator());
+        robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0)
+            .alongWith(robot.arm.moveToPosition(ArmConstants.MAX_POS))
+            .named("Intake Position")); 
 
-        robot.operatorController.a().onTrue(robot.intake.intake());
-        robot.operatorController.x().onTrue(robot.intake.outtake());
+        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
+        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
+
         robot.operatorController.b().onTrue(robot.arm.zeroArm());
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
 
-        robot.operatorController.dpadRight().onTrue(robot.arm.moveToPosition(ArmConstants.MAX_POS)); // experimental
-                                                                                                     // values
         robot.operatorController.dpadLeft().onTrue(robot.arm.moveToPosition(ArmConstants.MIN_POS));
         // robot.operatorController.dpadDown()
                 // .onTrue(robot.arm.moveToPosition(((ArmConstants.MAX_POS + ArmConstants.MIN_POS) / 2)));
