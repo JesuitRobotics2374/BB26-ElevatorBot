@@ -281,7 +281,8 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
             System.out.println("Seeding drivetrain");
             this.seedFieldCentric();
         })
-                .named("Seed Field Centric");
+            .withPriority(3)
+            .named("Seed Field Centric");
     }
 
     /**
