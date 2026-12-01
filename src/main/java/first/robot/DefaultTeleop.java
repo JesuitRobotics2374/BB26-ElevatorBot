@@ -1,8 +1,5 @@
 package first.robot;
 
-import org.wpilib.command3.Trigger;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
 
@@ -23,9 +20,10 @@ public class DefaultTeleop implements OpMode {
 
     @Override
     public void start() {
-        robot.arm.zeroArm();
-        robot.arm.moveToPosition(1.0);
-        robot.elevator.homingElevator(); //SWITCH TO AUTO WHEN AUTO IS DONE
+        // robot.elevator.changePosition(15);
+        // robot.arm.zeroArm();
+        // robot.arm.moveToPosition(1.0);
+        // robot.elevator.homingElevator(); //SWITCH TO AUTO WHEN AUTO IS DONE
     }
 
     protected final void setDefaultCommands() {
@@ -34,7 +32,7 @@ public class DefaultTeleop implements OpMode {
             double driverVelocityY = robot.driveController.getLeftX();
             double driverRotationalRate = -robot.driveController.getRightX();
 
-            double attenuation = 1 - Math.abs(0.5 * (robot.driveController.getRightTrigger()));
+            double attenuation = 0.75;
 
             return DriveConstants.DRIVE_REQUEST
                     .withVelocityX(-driverVelocityX * attenuation)
