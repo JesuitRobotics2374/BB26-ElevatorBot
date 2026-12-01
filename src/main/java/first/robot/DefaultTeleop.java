@@ -32,7 +32,7 @@ public class DefaultTeleop implements OpMode {
             double driverVelocityY = robot.driveController.getLeftX();
             double driverRotationalRate = -robot.driveController.getRightX();
 
-            double attenuation = 0.75;
+            double attenuation = 1;
 
             return DriveConstants.DRIVE_REQUEST
                     .withVelocityX(-driverVelocityX * attenuation)
@@ -55,11 +55,11 @@ public class DefaultTeleop implements OpMode {
 
         robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75));
         // robot.operatorController.dpadRight().onTrue(robot.elevator.moveToPosition(50));
-        // robot.operatorController.dpadLeft().onTrue(robot.elevator.moveToPosition(25));
+        robot.operatorController.menu().onTrue(robot.elevator.moveToPosition(25));
         robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0));
 
-        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
-        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
+        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(20));
+        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-20.0));
 
         robot.operatorController.view().onTrue(robot.elevator.homingElevator());
 
