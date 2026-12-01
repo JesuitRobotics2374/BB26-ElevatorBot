@@ -1,5 +1,6 @@
 package first.robot;
 
+import org.wpilib.command3.Scheduler;
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
 
@@ -20,10 +21,11 @@ public class DefaultTeleop implements OpMode {
 
     @Override
     public void start() {
-        // robot.elevator.changePosition(15);
-        // robot.arm.zeroArm();
-        // robot.arm.moveToPosition(1.0);
-        // robot.elevator.homingElevator(); //SWITCH TO AUTO WHEN AUTO IS DONE
+        Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
+            .andThen(robot.arm.zeroArm())
+            .andThen(robot.arm.moveToPosition(1.0))
+            .andThen(robot.elevator.homingElevator())
+            .named("Initial Homing"));
     }
 
     protected final void setDefaultCommands() {
