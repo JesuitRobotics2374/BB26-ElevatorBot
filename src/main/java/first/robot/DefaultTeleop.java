@@ -21,11 +21,11 @@ public class DefaultTeleop implements OpMode {
 
     @Override
     public void start() {
-        Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
-            .andThen(robot.arm.zeroArm())
-            .andThen(robot.arm.moveToPosition(1.0))
-            .andThen(robot.elevator.homingElevator())
-            .named("Initial Homing"));
+        // Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
+        //     .andThen(robot.arm.zeroArm())
+        //     .andThen(robot.arm.moveToPosition(1.0))
+        //     .andThen(robot.elevator.homingElevator())
+        //     .named("Initial Homing"));
     }
 
     protected final void setDefaultCommands() {
@@ -34,7 +34,7 @@ public class DefaultTeleop implements OpMode {
             double driverVelocityY = robot.driveController.getLeftX();
             double driverRotationalRate = -robot.driveController.getRightX();
 
-            double attenuation = 1 - Math.abs(0.5 * (robot.driveController.getRightTrigger()));
+            double attenuation = 1 - Math.abs(0.75 * (robot.driveController.getRightTrigger()));
 
             return DriveConstants.DRIVE_REQUEST
                     .withVelocityX(-driverVelocityX * DriveConstants.MAX_SPEED * attenuation)
@@ -70,6 +70,10 @@ public class DefaultTeleop implements OpMode {
         robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
         robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
 
+        robot.operatorController.view().onTrue(robot.elevator.homingElevator());
+
+        robot.operatorController.a().onTrue(robot.intake.intake());
+        robot.operatorController.x().onTrue(robot.intake.outtake());
         robot.operatorController.b().onTrue(robot.arm.zeroArm());
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
