@@ -1,6 +1,8 @@
 package first.robot;
 
 import org.wpilib.command3.Scheduler;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
 
@@ -52,10 +54,9 @@ public class DefaultTeleop implements OpMode {
         robot.driveController.view().onTrue(robot.drivetrain.seedFieldCentricCommand());
 
         // // Drive to a test pose
-        // Pose2d pose = new Pose2d(4, 0.6, new Rotation2d(0));
+        Pose2d pose = new Pose2d(4, 0.6, new Rotation2d(0));
 
-        // new Trigger(robot.driveController.b())
-        //         .onTrue(robot.drivetrain.driveToPose(pose));
+        robot.driveController.b().onTrue(robot.drivetrain.driveToPose(pose));
 
         robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75)
             .alongWith(robot.arm.moveToPosition(ArmConstants.MAX_POS))
