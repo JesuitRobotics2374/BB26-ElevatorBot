@@ -42,7 +42,6 @@ public class ArmMechanism implements Mechanism {
         this.armMotor = new TalonFXS(Devices.ARM_MOTOR_ID, Devices.CANBUS_s1);
 
         TalonFXSConfiguration armConfiguration = Configs.getArmConfiguration();
-        TalonFXConfiguration intakeConfiguration = Configs.getIntakeConfiguration();
         armMotor.getConfigurator().apply(armConfiguration);
         armMotor.configNeutralMode(NeutralModeValue.Brake);
         
@@ -70,7 +69,10 @@ public class ArmMechanism implements Mechanism {
 
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             armMotor.setControl(m_request);
-            coroutine.waitUntil(() -> atPosition(targetPos)); // framework
+
+            double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+
+            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ArmConstants.ARM_FAULT_SPIKE)); // framework
 
             return;
         })
@@ -90,7 +92,8 @@ public class ArmMechanism implements Mechanism {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             armMotor.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
-            coroutine.waitUntil(() -> atPosition(targetPos));
+            double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ArmConstants.ARM_FAULT_SPIKE));
 
             System.out.println("Target Position: " + targetPos);
 
@@ -121,13 +124,20 @@ public class ArmMechanism implements Mechanism {
     public Command zeroArm() {
         return run(coroutine -> {
             double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
-            double spikeChange = 1.0;
+            double spikeChange = ArmConstants.ARM_HOMING_SPIKE_CHANGE;
 
             System.out.println("Zeroing Arm");
             
             armMotor.setVoltage(ArmConstants.HOMING_VOLTAGE);
 
-            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
+            }
+
+            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(2, Seconds));
 
             System.out.println("STALLED");
             armMotor.setPosition(0.0);
@@ -146,7 +156,7 @@ public class ArmMechanism implements Mechanism {
      */
     public Command findMax() {
         double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
-        double spikeChange = 1.0;
+        double spikeChange = ArmConstants.ARM_HOMING_SPIKE_CHANGE;
         return run(coroutine -> {
             armMotor.setVoltage(-ArmConstants.HOMING_VOLTAGE);
 
@@ -178,6 +188,11 @@ public class ArmMechanism implements Mechanism {
         double error = 0.05;
         boolean isStalled1 = armMotor.getStatorCurrent().getValueAsDouble() - initialCurrent >= spikeChange
                 && Math.abs(armMotor.getVelocity().getValueAsDouble()) <= error;
+
+        if (isStalled1) {
+            System.out.println("Arm Stalled");
+        }
+
         return isStalled1;
     }
 

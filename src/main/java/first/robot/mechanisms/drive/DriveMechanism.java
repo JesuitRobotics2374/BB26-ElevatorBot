@@ -189,7 +189,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
 
             // Profile constraints: translation (m/s, m/s²), rotation (rad/s, rad/s²).
             LinearPath path = new LinearPath(
-                    new TrapezoidProfile.Constraints(TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * 0.8, 5),
+                    new TrapezoidProfile.Constraints(TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * 0.5, 5),
                     new TrapezoidProfile.Constraints(Math.PI, 2.0 * Math.PI));
 
             PIDController xController = new PIDController(10.0, 1.0, 0.25);

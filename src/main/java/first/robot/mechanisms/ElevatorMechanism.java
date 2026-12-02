@@ -94,7 +94,8 @@ public class ElevatorMechanism implements Mechanism {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
-            coroutine.waitUntil(() -> atPosition(targetPos));
+            double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
+            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ElevatorConstants.ELEVATOR_FAULT_SPIKE));
             System.out.println("Target Position: " + targetPos);
             return;
         })
@@ -114,7 +115,8 @@ public class ElevatorMechanism implements Mechanism {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
             
-            coroutine.waitUntil(() -> atPosition(targetPos));
+            double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
+            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ElevatorConstants.ELEVATOR_FAULT_SPIKE));
 
             System.out.println("Target Position: " + targetPos);
             
@@ -133,26 +135,35 @@ public class ElevatorMechanism implements Mechanism {
      */
     public Command homingElevator() {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
-        double spikeChange = 2.0;
+        double spikeChange = ElevatorConstants.ELEVATOR_HOMING_SPIKE_CHANGE;
         return run(coroutine -> {
             elevatorMotor1.setVoltage(ElevatorConstants.ELEVATOR_HOMING_VOLTAGE);
 
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
+            }
+
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
             System.out.println("STALLED");
-            elevatorMotor1.setPosition(0.0);
+            elevatorMotor1.setPosition(0);
             targetPos = 0.0;
             elevatorMotor1.setVoltage(0.0);
             return;
         })
         .named("Zero Elevator");
     }
+
     /**
      * Raises the elevator until the current spike. It will 
      * @return
      */
     public Command findMax() {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
-        double spikeChange = 2.0;
+        double spikeChange = ElevatorConstants.ELEVATOR_HOMING_SPIKE_CHANGE;
+
         return run(coroutine -> {
             elevatorMotor1.setVoltage(-ElevatorConstants.ELEVATOR_HOMING_VOLTAGE);
 
@@ -181,6 +192,11 @@ public class ElevatorMechanism implements Mechanism {
                             && Math.abs(elevatorMotor1.getVelocity().getValueAsDouble()) <= error;
         boolean isStalled2 = elevatorMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
                             && Math.abs(elevatorMotor2.getVelocity().getValueAsDouble()) <= error;
+        
+        if (isStalled1 || isStalled2) {
+            System.out.println("Elevator Stalled");
+        }
+
         return isStalled1 || isStalled2;
     }
     

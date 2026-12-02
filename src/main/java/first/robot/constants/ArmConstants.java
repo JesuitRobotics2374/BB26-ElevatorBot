@@ -13,9 +13,11 @@ package first.robot.constants;
  * the real load.
  */
 public final class ArmConstants {
-  private ArmConstants() {}
 
   public final static double HOMING_VOLTAGE = -1;
+  public final static double ARM_HOMING_SPIKE_CHANGE = 1.5;
+  
+  public final static double ARM_FAULT_SPIKE = 1.0;
 
   public final static double MIN_POS = 0.5;
   public final static double MAX_POS = 2.6;

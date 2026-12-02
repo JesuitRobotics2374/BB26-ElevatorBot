@@ -22,11 +22,12 @@ public class DefaultTeleop implements OpMode {
     
     @Override
     public void start() {
-        // Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
-        //     .andThen(robot.arm.zeroArm())
-        //     .andThen(robot.arm.moveToPosition(1.0))
-        //     .andThen(robot.elevator.homingElevator())
-        //     .named("Initial Homing"));
+        Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
+            .andThen(robot.arm.zeroArm())
+            .andThen(robot.arm.moveToPosition(1.0))
+            .andThen(robot.elevator.homingElevator())
+            .andThen(robot.elevator.changePosition(25))
+            .named("Initial Homing"));
     }
 
     protected final void setDefaultCommands() {
@@ -35,7 +36,7 @@ public class DefaultTeleop implements OpMode {
             double driverVelocityY = robot.driveController.getLeftX();
             double driverRotationalRate = -robot.driveController.getRightX();
 
-            double attenuation = 1 - Math.abs(0.75 * (robot.driveController.getRightTrigger()));
+            double attenuation = 1 - Math.abs(0.85 * (robot.driveController.getRightTrigger()));
 
             return DriveConstants.DRIVE_REQUEST
                     .withVelocityX(-driverVelocityX * DriveConstants.MAX_SPEED * attenuation)
