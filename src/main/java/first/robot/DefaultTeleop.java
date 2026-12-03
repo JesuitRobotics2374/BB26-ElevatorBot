@@ -1,5 +1,8 @@
 package first.robot;
 
+import static org.wpilib.units.Units.Seconds;
+
+import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -8,6 +11,7 @@ import org.wpilib.opmode.Teleop;
 
 import first.robot.constants.ArmConstants;
 import first.robot.constants.DriveConstants;
+import first.robot.constants.ElevatorConstants;
 
 @Teleop
 public class DefaultTeleop implements OpMode {
@@ -21,15 +25,14 @@ public class DefaultTeleop implements OpMode {
         configureDefaultBindings();
     }
 
-    
     @Override
     public void start() {
         Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
-            .andThen(robot.arm.zeroArm())
-            .andThen(robot.arm.moveToPosition(1.0))
-            .andThen(robot.elevator.homingElevator())
-            .andThen(robot.elevator.changePosition(25))
-            .named("Initial Homing"));
+                .andThen(robot.arm.zeroArm())
+                .andThen(robot.arm.moveToPosition(1.0))
+                .andThen(robot.elevator.homingElevator())
+                .andThen(robot.elevator.changePosition(25))
+                .named("Initial Homing"));
     }
 
     protected final void setDefaultCommands() {
@@ -47,6 +50,7 @@ public class DefaultTeleop implements OpMode {
         }));
 
         robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
+        robot.arm.setDefaultCommand(robot.arm.holdPosition());
     }
 
     protected final void configureDefaultBindings() {
@@ -54,37 +58,58 @@ public class DefaultTeleop implements OpMode {
         robot.driveController.view().onTrue(robot.drivetrain.seedFieldCentricCommand());
 
         // // Drive to a test pose
-        Pose2d pose = new Pose2d(4, 0.6, new Rotation2d(0));
+        Pose2d pose = new Pose2d(-6.5, 0.0, new Rotation2d(Math.PI));
 
         robot.driveController.b().onTrue(robot.drivetrain.driveToPose(pose));
 
-        robot.operatorController.dpadUp().onTrue(robot.elevator.moveToPosition(75)
-            .alongWith(robot.arm.moveToPosition(ArmConstants.MAX_POS))
-            .named("Scoring Position"));
+        robot.operatorController.dpadUp().onTrue(moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));
 
-        robot.operatorController.dpadRight().onTrue(robot.elevator.moveToPosition(25)
-            .alongWith(robot.arm.moveToPosition(ArmConstants.MIN_POS))
-            .named("Driving Position")); 
+        robot.operatorController.dpadRight().onTrue(moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
 
-        robot.operatorController.dpadDown().onTrue(robot.elevator.moveToPosition(0)
-            .alongWith(robot.arm.moveToPosition(ArmConstants.MAX_POS))
-            .named("Intake Position")); 
+        robot.operatorController.dpadDown()
+                .onTrue(moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
+
+        robot.operatorController.dpadLeft().onTrue(scoreCommand(50, 0.25));
+
+
+        robot.operatorController.view().onTrue(robot.elevator.homingElevator());
+        robot.operatorController.menu().onTrue(robot.arm.zeroArm());
+
+        robot.operatorController.a().onTrue(robot.intake.intake());
+        robot.operatorController.x().onTrue(robot.intake.outtake());
 
         robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
         robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
 
-        robot.operatorController.view().onTrue(robot.elevator.homingElevator());
 
-        robot.operatorController.a().onTrue(robot.intake.intake());
-        robot.operatorController.x().onTrue(robot.intake.outtake());
-        robot.operatorController.b().onTrue(robot.arm.zeroArm());
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
+    }
 
-        robot.operatorController.dpadLeft().onTrue(robot.arm.moveToPosition(ArmConstants.MIN_POS));
-        // robot.operatorController.dpadDown()
-                // .onTrue(robot.arm.moveToPosition(((ArmConstants.MAX_POS + ArmConstants.MIN_POS) / 2)));
+    private Command moveToSetpointTogether(double elevatorPos, double armPos) {
+        return robot.elevator.moveToPosition(elevatorPos)
+                .alongWith(robot.arm.moveToPosition(armPos))
+                .named("Move to Setpoint Together");
+    }
 
+    private Command moveToSetpointDelayed(double elevatorPos, double armPos, double delaySeconds) {
+        Command delayedArm = Command.sequence(
+                Command.waitFor(Seconds.of(delaySeconds)).named("Arm Timer"),
+                robot.arm.moveToPosition(armPos)).named("Delayed Arm");
+
+        return Command.parallel(robot.elevator.moveToPosition(elevatorPos), delayedArm)
+                .named("Move to Setpoint");
+    }
+
+    private Command scoreCommand(double elevatorPos, double delaySeconds) {
+        Command elevator = robot.elevator.moveToPosition(elevatorPos);
+
+        Command delayedOuttake = Command.sequence(
+                Command.waitFor(Seconds.of(delaySeconds)).named("Outtake Delay"),
+                robot.intake.outtake()).named("Delayed Outtake");
+
+        return Command.parallel(elevator, delayedOuttake)
+                .named("Score");
     }
 
     @Override

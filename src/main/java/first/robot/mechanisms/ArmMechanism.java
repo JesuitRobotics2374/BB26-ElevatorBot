@@ -44,7 +44,7 @@ public class ArmMechanism implements Mechanism {
         TalonFXSConfiguration armConfiguration = Configs.getArmConfiguration();
         armMotor.getConfigurator().apply(armConfiguration);
         armMotor.configNeutralMode(NeutralModeValue.Brake);
-        
+
         var log = Robot.dataLog;
 
         voltageArmLog = new DoubleLogEntry(log, "voltage/log");
@@ -55,8 +55,9 @@ public class ArmMechanism implements Mechanism {
         isIntaking = false;
     }
 
-    /* use waitUntill for moveToPosition, holdPosition, zeroArm  & intake. 
-     */ 
+    /*
+     * use waitUntill for moveToPosition, holdPosition, zeroArm & intake.
+     */
     /**
      * moves to the desired position and return, changes the setpoint (blocking)
      * 
@@ -80,13 +81,16 @@ public class ArmMechanism implements Mechanism {
     }
 
     /**
-     * Changes position of arm by delta. Positive delta moves arm out, and negative delta moves arm in. (I think)
+     * Changes position of arm by delta. Positive delta moves arm out, and negative
+     * delta moves arm in. (I think)
+     * 
      * @param delta
      * @return Command to change position of arm by delta
      */
     public Command changePosition(double delta) {
         return run(coroutine -> {
-            targetPos = Math.clamp(armMotor.getPosition().getValueAsDouble() + delta, ArmConstants.MIN_POS, ArmConstants.MAX_POS);
+            targetPos = Math.clamp(armMotor.getPosition().getValueAsDouble() + delta, ArmConstants.MIN_POS,
+                    ArmConstants.MAX_POS);
             System.out.println("Arm Position: " + armMotor.getPosition().getValueAsDouble());
 
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
@@ -99,7 +103,7 @@ public class ArmMechanism implements Mechanism {
 
             return;
         })
-        .named("Change Position");
+                .named("Change Position");
     }
 
     /**
@@ -108,13 +112,12 @@ public class ArmMechanism implements Mechanism {
      * @return
      */
     public Command holdPosition() {
-        return run(coroutine -> {
-            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-            armMotor.setControl(m_request);
-            coroutine.yield();
+        MotionMagicVoltage request = new MotionMagicVoltage(0);
 
-        }) //does not need to call wait until becuase its already at the desired position
-        .named("Hold Position");
+        return run(coroutine -> {
+            armMotor.setControl(request.withPosition(targetPos));
+            coroutine.yield();
+        }).named("Hold Position");
     }
 
     /**
@@ -127,7 +130,7 @@ public class ArmMechanism implements Mechanism {
             double spikeChange = ArmConstants.ARM_HOMING_SPIKE_CHANGE;
 
             System.out.println("Zeroing Arm");
-            
+
             armMotor.setVoltage(ArmConstants.HOMING_VOLTAGE);
 
             try {
@@ -144,14 +147,16 @@ public class ArmMechanism implements Mechanism {
             targetPos = 0.0;
             armMotor.setVoltage(0.0);
             currentPosition = 0;
-            
+
             return;
         })
-        .named("Zero Arm");
+                .named("Zero Arm");
     }
-    
+
     /**
-     * Raises the arm until the current spike. It will print out the max position. Should only be used to debug.
+     * Raises the arm until the current spike. It will print out the max position.
+     * Should only be used to debug.
+     * 
      * @return Command to find the max position of the arm
      */
     public Command findMax() {
@@ -171,6 +176,7 @@ public class ArmMechanism implements Mechanism {
 
     /**
      * Checks if the arm is at the specified position.
+     * 
      * @param newPos The target position to check.
      * @return true if the arm is at the target position, false otherwise.
      */
@@ -180,8 +186,9 @@ public class ArmMechanism implements Mechanism {
 
     /**
      * Checks if the arm is stalled.
+     * 
      * @param initialCurrent The initial current value.
-     * @param spikeChange The change in current that indicates stalling.
+     * @param spikeChange    The change in current that indicates stalling.
      * @return true if the arm is stalled, false otherwise.
      */
     public boolean isStalled(double initialCurrent, double spikeChange) {

@@ -14,10 +14,8 @@ import first.robot.constants.VisionConstants;
 public class VisionMechanism implements Mechanism{
     private Camera[] cameras;
 
-    private int numCams = VisionConstants.NUMBER_OF_CAMS; // Number of cameras on the robot
-    private Transform3d[] robotToCameraTransforms = {
-        new Transform3d(0.28, 0.025, 0.07, new Rotation3d(0, Math.toRadians(-22), 0))
-    };
+    private int numCams = VisionConstants.NUMBER_OF_CAMS; // Number of cameras on the robo
+    private Transform3d[] robotToCameraTransforms = VisionConstants.ROBOT_TO_CAMERA_TRANSFORMS; // Transform from robot to each camera
 
     public VisionMechanism() {
         cameras = new Camera[numCams];

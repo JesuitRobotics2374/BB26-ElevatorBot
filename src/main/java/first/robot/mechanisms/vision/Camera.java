@@ -1,5 +1,8 @@
 package first.robot.mechanisms.vision;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -9,11 +12,14 @@ import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 import first.robot.constants.VisionConstants;
 
+import org.wpilib.fields.Field;
+import org.wpilib.fields.Fields;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.numbers.*;
+import org.wpilib.system.Filesystem;
 
 public class Camera {
     private PhotonCamera camera;
@@ -25,7 +31,8 @@ public class Camera {
     private int disconnectCount;
 
     // Global field estimate constants
-    private static final double MAX_ACCEPTED_POSE_AMBIGUITY = 0.2; // Maximum pose ambiguity to accept a vision measurement
+    private static final double MAX_ACCEPTED_POSE_AMBIGUITY = 0.2; // Maximum pose ambiguity to accept a vision
+                                                                   // measurement
     private static final double XY_STD_DEV_COEFFICIENT = 0.01; // Standard deviation coefficient for x and y position
     private static final double THETA_STD_DEV_COEFFICIENT = 0.03; // Standard deviation coefficient for rotation
 
@@ -33,14 +40,35 @@ public class Camera {
         this.camera = new PhotonCamera(cameraName);
         this.cameraName = cameraName;
         this.robotToCameraTransform = robotToCameraTransform;
-        this.poseEstimator = new PhotonPoseEstimator(VisionConstants.FIELD_LAYOUT, robotToCameraTransform);
         
+        try {
+            Path fieldPath = Filesystem.getDeployDirectory()
+                    .toPath()
+                    .resolve("Bunnybots-2026.json");
+            
+            Field field = Field.loadFromFile(fieldPath);
+
+            if (field == null) {
+                throw new IOException("Field layout is null after loading from file.");
+            }
+            if (field.getTags().isEmpty()) {
+                throw new IOException("Field layout has no AprilTags after loading from file.");
+            }
+            
+            this.poseEstimator = new PhotonPoseEstimator(
+                    field,
+                    robotToCameraTransform);
+
+        } catch (IOException e) {
+            System.err.println("Failed to load field layout for pose estimation.");
+            e.printStackTrace();
+        }
+
         System.out.println("INITIALIZED: " + cameraName);
     }
 
-
     public void updateResults() {
-         if (!connected()) {
+        if (!connected()) {
             disconnectCount++;
 
             if (disconnectCount % 50 == 0) {
@@ -52,7 +80,7 @@ public class Camera {
         }
 
         disconnectCount = 0;
-        
+
         List<PhotonPipelineResult> results = camera.getAllUnreadResults();
 
         if (results.isEmpty()) {
@@ -79,7 +107,7 @@ public class Camera {
 
         // STRATEGY 2:
         estimatedRobotPose = poseEstimator.estimateLowestAmbiguityPose(latestResult);
-        
+
         if (estimatedRobotPose.isPresent()) {
             EstimatedRobotPose e = estimatedRobotPose.get();
 
@@ -92,7 +120,8 @@ public class Camera {
     private Matrix<N3, N1> calculateStdDevs(EstimatedRobotPose e) {
         List<PhotonTrackedTarget> targets = e.targetsUsed;
 
-        Matrix<N3, N1> estStdDevs = VecBuilder.fill(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE); // Default to max values
+        Matrix<N3, N1> estStdDevs = VecBuilder.fill(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE); // Default to
+                                                                                                           // max values
         int numTags = 0;
         double avgDist = 0.0;
 
@@ -109,7 +138,8 @@ public class Camera {
             }
 
             numTags++;
-            avgDist += tagPose.get().toPose2d().getTranslation().getDistance(e.estimatedPose.toPose2d().getTranslation());
+            avgDist += tagPose.get().toPose2d().getTranslation()
+                    .getDistance(e.estimatedPose.toPose2d().getTranslation());
         }
 
         if (numTags == 0) {
@@ -122,8 +152,11 @@ public class Camera {
             return estStdDevs; // Only one tag and it's far away, return default values
         }
 
-        double xyStdDev = XY_STD_DEV_COEFFICIENT * Math.pow(avgDist, 2) / Math.pow(numTags, 2); // Standard deviation for x and y
-        double thetaStdDev = THETA_STD_DEV_COEFFICIENT * Math.pow(avgDist, 2) / Math.pow(numTags, 2); // Standard deviation for rotation
+        double xyStdDev = XY_STD_DEV_COEFFICIENT * Math.pow(avgDist, 2) / Math.pow(numTags, 2); // Standard deviation
+                                                                                                // for x and y
+        double thetaStdDev = THETA_STD_DEV_COEFFICIENT * Math.pow(avgDist, 2) / Math.pow(numTags, 2); // Standard
+                                                                                                      // deviation for
+                                                                                                      // rotation
 
         estStdDevs = VecBuilder.fill(xyStdDev, xyStdDev, thetaStdDev);
 
@@ -169,7 +202,8 @@ public class Camera {
             return null;
         }
 
-        Transform3d adjustedPose = robotToCameraTransform.plus(rawPose); // Adjust the pose based on the camera's position relative to the robot
+        Transform3d adjustedPose = robotToCameraTransform.plus(rawPose); // Adjust the pose based on the camera's
+                                                                         // position relative to the robot
 
         return new Pose3d(adjustedPose.getTranslation(), adjustedPose.getRotation());
     }

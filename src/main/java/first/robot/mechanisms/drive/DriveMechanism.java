@@ -56,7 +56,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     private boolean m_hasAppliedOperatorPerspective = false;
 
     public final PoseEstimator estimator;
-    private final Field2d field = new Field2d();
+    private final Field2d driveField = new Field2d();
 
     private List<PoseEstimateValue> globalEstimates;
     double timeSinceLastEstimatorUpdate;
@@ -95,7 +95,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
         Scheduler.getDefault().addPeriodic(() -> updateLocation());
         Scheduler.getDefault().addPeriodic(() -> applyPerspective());
 
-        Telemetry.log("Field", field);
+        Telemetry.log("Field", driveField);
 
         System.out.println("INITIALIZED: DRIVETRAIN");
     }
@@ -169,8 +169,8 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
             timeSinceLastEstimatorUpdate = Utils.getCurrentTimeSeconds();
         }
 
-        field.setRobotPose(estimator.getEstimatedPose());
-        Telemetry.log("Field", field);
+        driveField.setRobotPose(estimator.getEstimatedPose());
+        Telemetry.log("Field", driveField);
     }
 
     /**
@@ -192,9 +192,9 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                     new TrapezoidProfile.Constraints(TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * 0.5, 5),
                     new TrapezoidProfile.Constraints(Math.PI, 2.0 * Math.PI));
 
-            PIDController xController = new PIDController(10.0, 1.0, 0.25);
-            PIDController yController = new PIDController(10.0, 1.0, 0.25);
-            PIDController headingController = new PIDController(7, 1.0, 0.25);
+            PIDController xController = new PIDController(8.0, 1.0, 0.25);
+            PIDController yController = new PIDController(8.0, 1.0, 0.25);
+            PIDController headingController = new PIDController(5.0, 1.0, 0.25);
 
             headingController.enableContinuousInput(-Math.PI, Math.PI);
 

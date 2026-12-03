@@ -16,6 +16,8 @@ import first.robot.mechanisms.drive.DriveMechanism;
 import first.robot.mechanisms.vision.VisionMechanism;
 
 import org.wpilib.framework.OpModeRobot;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.system.DataLogManager;
 import org.wpilib.system.RobotController;
 import org.wpilib.telemetry.Telemetry;
@@ -34,13 +36,18 @@ public class Robot extends OpModeRobot {
 
   public static DataLog dataLog = DataLogManager.getLog();
 
+  private final Field2d field = new Field2d();
+
   // CONTROLLERS
   public final CommandXboxController driveController = new CommandXboxController(0);
   public final CommandXboxController operatorController = new CommandXboxController(1);
 
-  /** Initializes the robot class and sets safe default commands for all its mechanisms. */
+  /**
+   * Initializes the robot class and sets safe default commands for all its
+   * mechanisms.
+   */
   public Robot() {
-      DataLogManager.start();
+    DataLogManager.start();
   }
 
   @Override
@@ -52,10 +59,16 @@ public class Robot extends OpModeRobot {
 
     // Update telemetry
     Telemetry.log("RobotPose", drivetrain.estimator.getEstimatedPose());
-    Telemetry.log("RobotVel", drivetrain.getChassisVelocity());
+    
+    Pose2d currentPose = drivetrain.estimator.getEstimatedPose();
+
+    field.setRobotPose(currentPose);
+    Telemetry.log("Field", field);
+    Telemetry.log("RobotPose", currentPose);
 
     Telemetry.log("Voltage", RobotController.getBatteryVoltage());
-    
+
+
     // Run the scheduler to poll triggers and execute our commands.
     scheduler.run();
   }

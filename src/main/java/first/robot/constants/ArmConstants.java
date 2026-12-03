@@ -14,7 +14,7 @@ package first.robot.constants;
  */
 public final class ArmConstants {
 
-  public final static double HOMING_VOLTAGE = -1;
+  public final static double HOMING_VOLTAGE = -1.5;
   public final static double ARM_HOMING_SPIKE_CHANGE = 1.5;
   
   public final static double ARM_FAULT_SPIKE = 1.0;

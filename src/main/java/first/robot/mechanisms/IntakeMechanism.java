@@ -80,8 +80,7 @@ public class IntakeMechanism implements Mechanism {
                     coroutine.yield();
                 }
 
-                clock = 0;
-
+                isIntaking = false;
                 intakeMotor.setControl(new VoltageOut(0));
             } else {
                 isIntaking = false;
