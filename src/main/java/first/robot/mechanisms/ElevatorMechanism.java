@@ -140,7 +140,7 @@ public class ElevatorMechanism implements Mechanism {
             elevatorMotor1.setVoltage(ElevatorConstants.ELEVATOR_HOMING_VOLTAGE);
 
             try {
-                Thread.sleep(100);
+                Thread.sleep(50);
             } catch (InterruptedException e) {
                 // TODO Auto-generated catch block
                 e.printStackTrace();

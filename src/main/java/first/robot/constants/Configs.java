@@ -40,15 +40,15 @@ public class Configs {
         Slot0Configs slot0Configs = armConfiguration.Slot0;
         MotionMagicConfigs motionMagicConfigs = armConfiguration.MotionMagic;
 
-        slot0Configs.kS = 0.2; // Static gain to overcome static friction, perhaps not needed
-        slot0Configs.kV = 0.1; // Output per unit target velocity, perhaps not needed
-        slot0Configs.kA = 0.01; // Output per unit target acceleration, perhaps not needed
+        slot0Configs.kS = 0.4; // Static gain to overcome static friction, perhaps not needed
+        slot0Configs.kV = 0.15; // Output per unit target velocity, perhaps not needed
+        slot0Configs.kA = 0.015; // Output per unit target acceleration, perhaps not needed
         slot0Configs.kP = 1.6; // Controls the response to position error—how much the motor reacts to the
                                // difference between the current position and the target position.
         slot0Configs.kI = 0.01;
         slot0Configs.kD = 0.1;
 
-        motionMagicConfigs.MotionMagicCruiseVelocity = 25; // Target velocity in rps
+        motionMagicConfigs.MotionMagicCruiseVelocity = 40; // Target velocity in rps
         motionMagicConfigs.MotionMagicAcceleration = 380; // Target acceleration in rps/s
         motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
 

@@ -55,57 +55,6 @@ public class ArmMechanism implements Mechanism {
         isIntaking = false;
     }
 
-    /*
-     * use waitUntill for moveToPosition, holdPosition, zeroArm & intake.
-     */
-    /**
-     * moves to the desired position and return, changes the setpoint (blocking)
-     * 
-     * @param newPos
-     * @return
-     */
-    public Command moveToPosition(double newPos) {
-        return run(coroutine -> {
-            targetPos = Math.clamp(newPos, ArmConstants.MIN_POS, ArmConstants.MAX_POS);
-
-            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-            armMotor.setControl(m_request);
-
-            double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
-
-            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ArmConstants.ARM_FAULT_SPIKE)); // framework
-
-            return;
-        })
-                .named("Move Forward");
-    }
-
-    /**
-     * Changes position of arm by delta. Positive delta moves arm out, and negative
-     * delta moves arm in. (I think)
-     * 
-     * @param delta
-     * @return Command to change position of arm by delta
-     */
-    public Command changePosition(double delta) {
-        return run(coroutine -> {
-            targetPos = Math.clamp(armMotor.getPosition().getValueAsDouble() + delta, ArmConstants.MIN_POS,
-                    ArmConstants.MAX_POS);
-            System.out.println("Arm Position: " + armMotor.getPosition().getValueAsDouble());
-
-            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
-            armMotor.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
-
-            double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
-            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ArmConstants.ARM_FAULT_SPIKE));
-
-            System.out.println("Target Position: " + targetPos);
-
-            return;
-        })
-                .named("Change Position");
-    }
-
     /**
      * default command, always moves to setPoint and holds there (nonblocking
      * 
@@ -120,37 +69,88 @@ public class ArmMechanism implements Mechanism {
         }).named("Hold Position");
     }
 
-    /**
-     * finding minimum arm position
-     * 
-     */
+    public Command moveToPosition(double newPos) {
+        return run(coroutine -> {
+            targetPos = Math.clamp(newPos, ArmConstants.MIN_POS, ArmConstants.MAX_POS);
+
+            System.out.println("[ARM] Moving to position: " + targetPos);
+
+            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
+            armMotor.setControl(m_request);
+
+            double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+
+            coroutine.waitUntil(() -> atPosition(targetPos)
+                    || isStalled(initialCurrent, ArmConstants.ARM_FAULT_SPIKE));
+
+            System.out.println("[ARM] Finished moving to: " + targetPos);
+            System.out.println("[ARM] Final position: " + getCurrentPosition());
+
+            return;
+        }).named("Move Forward");
+    }
+
+    public Command changePosition(double delta) {
+        return run(coroutine -> {
+            double startingPosition = getCurrentPosition();
+
+            targetPos = Math.clamp(
+                    startingPosition + delta,
+                    ArmConstants.MIN_POS,
+                    ArmConstants.MAX_POS);
+
+            System.out.println("[ARM] Changing position from " + startingPosition
+                    + " to " + targetPos);
+
+            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
+            armMotor.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+
+            double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
+
+            coroutine.waitUntil(() -> atPosition(targetPos)
+                    || isStalled(initialCurrent, ArmConstants.ARM_FAULT_SPIKE));
+
+            System.out.println("[ARM] Finished changing position.");
+            System.out.println("[ARM] Final position: " + getCurrentPosition());
+
+            return;
+        }).named("Change Position");
+    }
+
     public Command zeroArm() {
         return run(coroutine -> {
             double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
             double spikeChange = ArmConstants.ARM_HOMING_SPIKE_CHANGE;
 
-            System.out.println("Zeroing Arm");
+            System.out.println("[ARM] Starting zeroing.");
+            System.out.println("[ARM] Initial position: " + getCurrentPosition());
+            System.out.println("[ARM] Initial current: " + initialCurrent);
 
             armMotor.setVoltage(ArmConstants.HOMING_VOLTAGE);
 
             try {
-                Thread.sleep(100);
+                Thread.sleep(50);
             } catch (InterruptedException e) {
-                // TODO Auto-generated catch block
-                e.printStackTrace();
+                Thread.currentThread().interrupt();
+                return;
             }
+            coroutine.waitUntil(
+                    () -> isStalled(initialCurrent, spikeChange),
+                    Time.ofBaseUnits(1, Seconds));
 
-            coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(2, Seconds));
+            System.out.println("[ARM] Stall detected.");
+            System.out.println("[ARM] Position before zero: " + getCurrentPosition());
 
-            System.out.println("STALLED");
             armMotor.setPosition(0.0);
             targetPos = 0.0;
+            currentPosition = 0.0;
             armMotor.setVoltage(0.0);
-            currentPosition = 0;
+
+            System.out.println("[ARM] Zeroing complete.");
+            System.out.println("[ARM] Final position: " + getCurrentPosition());
 
             return;
-        })
-                .named("Zero Arm");
+        }).named("Zero Arm");
     }
 
     /**

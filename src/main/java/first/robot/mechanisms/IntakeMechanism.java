@@ -19,6 +19,8 @@ public class IntakeMechanism implements Mechanism {
     private CANrange canRange;
 
     private boolean isIntaking;
+    private boolean isOuttaking = false;
+    private int intakeDetectionClock = 0;
 
     public final DoubleLogEntry voltageIntakeLog;
 
@@ -37,6 +39,36 @@ public class IntakeMechanism implements Mechanism {
         voltageIntakeLog = new DoubleLogEntry(log, "voltage/log");
 
         isIntaking = false;
+    }
+
+    public Command holdIntake() {
+        return runRepeatedly(() -> {
+            double distance = canRange.getDistance().getValueAsDouble();
+
+            if (isOuttaking) {
+                intakeMotor.setControl(
+                        new VoltageOut(-ArmConstants.INTAKE_VOLTAGE));
+            } else if (isIntaking) {
+                intakeMotor.setControl(
+                        new VoltageOut(ArmConstants.INTAKE_VOLTAGE));
+
+                if (distance < ArmConstants.MIN_PULSE_DISTANCE) {
+                    intakeDetectionClock++;
+
+                    if (intakeDetectionClock >= 5) {
+                        isIntaking = false;
+                        intakeDetectionClock = 0;
+                    }
+                }
+            } else if (distance < ArmConstants.MIN_PULSE_DISTANCE) {
+                intakeMotor.setControl(
+                        new VoltageOut(ArmConstants.INTAKE_HOLD_VOLTAGE));
+            } else {
+                intakeMotor.setControl(new VoltageOut(0));
+            }
+        })
+                .withPriority(-1)
+                .named("Hold Intake");
     }
 
     public Command pulseCommand() {
@@ -66,51 +98,34 @@ public class IntakeMechanism implements Mechanism {
      */
     public Command intake() {
         return run(coroutine -> {
-            if (!isIntaking) {
-                isIntaking = true;
-                intakeMotor.setControl(new VoltageOut(ArmConstants.INTAKE_VOLTAGE));
+            isOuttaking = false;
 
-                int clock = 0;
-
-                while (clock < 5) {
-                    if (canRange.getDistance().getValueAsDouble() < ArmConstants.MIN_PULSE_DISTANCE) {
-                        clock++;
-                    }
-
-                    coroutine.yield();
-                }
-
+            if (isIntaking) {
                 isIntaking = false;
-                intakeMotor.setControl(new VoltageOut(0));
             } else {
-                isIntaking = false;
-                intakeMotor.setControl(new VoltageOut(0));
+                isIntaking = true;
+                intakeDetectionClock = 0;
             }
 
             return;
-        })
-                .named("Intake");
+        }).named("Toggle Intake");
     }
 
     /**
-     * intake at a set speed
+     * outtake at a set speed
      * 
      * @return
      */
     public Command outtake() {
         return run(coroutine -> {
+            isIntaking = false;
+            intakeDetectionClock = 0;
 
-            if (!isIntaking) {
-                isIntaking = true;
-                intakeMotor.setControl(new VoltageOut(-ArmConstants.INTAKE_VOLTAGE / -ArmConstants.INTAKE_VOLTAGE));
-            } else {
-                isIntaking = false;
-                intakeMotor.setControl(new VoltageOut(0));
-            }
+            isOuttaking = !isOuttaking;
 
+            System.out.println("Outtake toggled: " + isOuttaking);
             return;
-        })
-                .named("Intake");
+        }).named("Toggle Outtake");
     }
 
     /**

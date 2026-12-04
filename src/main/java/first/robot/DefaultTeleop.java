@@ -51,6 +51,7 @@ public class DefaultTeleop implements OpMode {
 
         robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
         robot.arm.setDefaultCommand(robot.arm.holdPosition());
+        robot.intake.setDefaultCommand(robot.intake.holdIntake());
     }
 
     protected final void configureDefaultBindings() {
@@ -60,17 +61,17 @@ public class DefaultTeleop implements OpMode {
         // // Drive to a test pose
         Pose2d pose = new Pose2d(-6.5, 0.0, new Rotation2d(Math.PI));
 
-        robot.driveController.b().onTrue(robot.drivetrain.driveToPose(pose));
+        robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToPose(pose, this::driverIsOverriding));
 
-        robot.operatorController.dpadUp().onTrue(moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));
+        robot.operatorController.dpadUp()
+                .onTrue(moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));
 
         robot.operatorController.dpadRight().onTrue(moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
 
         robot.operatorController.dpadDown()
                 .onTrue(moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
 
-        robot.operatorController.dpadLeft().onTrue(scoreCommand(50, 0.25));
-
+        robot.operatorController.dpadLeft().onTrue(scoreCommand(50, 0.35, 0.1));
 
         robot.operatorController.view().onTrue(robot.elevator.homingElevator());
         robot.operatorController.menu().onTrue(robot.arm.zeroArm());
@@ -80,7 +81,6 @@ public class DefaultTeleop implements OpMode {
 
         robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
         robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
-
 
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
@@ -101,15 +101,25 @@ public class DefaultTeleop implements OpMode {
                 .named("Move to Setpoint");
     }
 
-    private Command scoreCommand(double elevatorPos, double delaySeconds) {
+    private Command scoreCommand(double elevatorPos, double delayOuttake, double delayStop) {
         Command elevator = robot.elevator.moveToPosition(elevatorPos);
 
         Command delayedOuttake = Command.sequence(
-                Command.waitFor(Seconds.of(delaySeconds)).named("Outtake Delay"),
+                Command.waitFor(Seconds.of(delayOuttake))
+                        .named("Outtake Start Delay"),
+                robot.intake.outtake(),
+                Command.waitFor(Seconds.of(delayStop))
+                        .named("Outtake Duration"),
                 robot.intake.outtake()).named("Delayed Outtake");
 
         return Command.parallel(elevator, delayedOuttake)
                 .named("Score");
+    }
+
+    private boolean driverIsOverriding() {
+        return Math.abs(robot.driveController.getLeftY()) > DriveConstants.TRANSLATION_DEADBAND
+                || Math.abs(robot.driveController.getLeftX()) > DriveConstants.TRANSLATION_DEADBAND
+                || Math.abs(robot.driveController.getRightX()) > DriveConstants.ROTATION_DEADBAND;
     }
 
     @Override

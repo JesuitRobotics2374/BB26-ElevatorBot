@@ -23,6 +23,7 @@ public final class ArmConstants {
   public final static double MAX_POS = 2.6;
 
   public final static double INTAKE_VOLTAGE = -8;
+  public static final double INTAKE_HOLD_VOLTAGE = -1.0; // Adjust experimentally
 
   public static final double MIN_PULSE_DISTANCE = 0.1;
 }

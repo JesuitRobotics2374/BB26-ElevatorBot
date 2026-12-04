@@ -4,6 +4,7 @@ import static org.wpilib.units.Units.MetersPerSecond;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import com.ctre.phoenix6.Utils;
@@ -125,7 +126,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     public Command applyRequest(Supplier<SwerveRequest> requestSupplier) {
         System.out.println("DEFAULT DRIVE RUNNING");
         return runRepeatedly(() -> this.setControl(requestSupplier.get()))
-            .withPriority(1).named("applyRequest");
+                .withPriority(1).named("applyRequest");
     }
 
     private void updateLocation() {
@@ -180,25 +181,24 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
      *             coordinates)
      * @return command that drives to the supplied pose
      */
-    public Command driveToPose(Pose2d pose) {
-        return run(coroutine -> {
-            System.out.println("DRIVING TO POSE: " + pose.toString());
 
-            // Resolve target and alliance at command initialization.
+    public Command driveToPose(Pose2d pose, BooleanSupplier driverOverride) {
+        return run(coroutine -> {
+            System.out.println("DRIVING TO POSE: " + pose);
+
             Pose2d activeGoal = pose;
 
-            // Profile constraints: translation (m/s, m/s²), rotation (rad/s, rad/s²).
             LinearPath path = new LinearPath(
-                    new TrapezoidProfile.Constraints(TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * 0.5, 5),
+                    new TrapezoidProfile.Constraints(
+                            TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * 0.5, 5),
                     new TrapezoidProfile.Constraints(Math.PI, 2.0 * Math.PI));
 
-            PIDController xController = new PIDController(8.0, 1.0, 0.25);
-            PIDController yController = new PIDController(8.0, 1.0, 0.25);
-            PIDController headingController = new PIDController(5.0, 1.0, 0.25);
+            PIDController xController = new PIDController(8.0, 1.0, 0.5);
+            PIDController yController = new PIDController(8.0, 1.0, 0.5);
+            PIDController headingController = new PIDController(5.0, 1., 0.5);
 
             headingController.enableContinuousInput(-Math.PI, Math.PI);
 
-            // Capture starting pose and velocity.
             Pose2d startPose = estimator.getEstimatedPose();
             ChassisVelocities startVelocity = getFieldVelocity();
 
@@ -212,14 +212,19 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                             SwerveRequest.ForwardPerspectiveValue.BlueAlliance)
                     .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
 
-            System.out.println("Finished at t=0: " + path.isFinished(0));
-
-            // Execute trajectory until its total duration has elapsed.
-            do {
+            while (!driverOverride.getAsBoolean()) {
                 double t = Utils.getCurrentTimeSeconds() - startTime;
 
-                LinearPath.State setpoint = path.calculate(
-                        t, startState, activeGoal);
+                // Once the trajectory finishes, hold the final pose.
+                LinearPath.State setpoint;
+
+                if (path.isFinished(t)) {
+                    setpoint = new LinearPath.State(
+                            activeGoal,
+                            new ChassisVelocities(0, 0, 0));
+                } else {
+                    setpoint = path.calculate(t, startState, activeGoal);
+                }
 
                 Pose2d measuredPose = estimator.getEstimatedPose();
 
@@ -238,24 +243,16 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                                 measuredPose.getRotation().getRadians(),
                                 setpoint.pose.getRotation().getRadians());
 
-                System.out.println(
-                        "t=" + t +
-                                " | vx=" + vx +
-                                " | vy=" + vy +
-                                " | omega=" + omega);
-
                 setControl(driveRequest.withVelocity(
                         new ChassisVelocities(vx, vy, omega)));
 
                 coroutine.yield();
-            } while (!path.isFinished(
-                    Utils.getCurrentTimeSeconds() - startTime));
+            }
 
-            // Normal completion.
+            // Stop pose control when the driver overrides.
             setControl(new SwerveRequest.Idle());
 
         })
-                // Also stop if another command interrupts this one.
                 .whenCanceled(() -> setControl(new SwerveRequest.Idle()))
                 .withPriority(5)
                 .named("Drive To Pose");
@@ -281,8 +278,8 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
             System.out.println("Seeding drivetrain");
             this.seedFieldCentric();
         })
-            .withPriority(3)
-            .named("Seed Field Centric");
+                .withPriority(3)
+                .named("Seed Field Centric");
     }
 
     /**
