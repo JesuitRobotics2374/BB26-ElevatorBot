@@ -149,7 +149,7 @@ public class ElevatorMechanism implements Mechanism {
             coroutine.waitUntil(() -> isStalled(initialCurrent, spikeChange), Time.ofBaseUnits(3, Seconds));
             System.out.println("STALLED");
             elevatorMotor1.setPosition(0);
-            targetPos = 0.0;
+            targetPos = ElevatorConstants.MIN_HEIGHT;
             elevatorMotor1.setVoltage(0.0);
             return;
         })

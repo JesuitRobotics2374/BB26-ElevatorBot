@@ -6,6 +6,9 @@ package first.robot.constants;
 
 import static org.wpilib.units.Units.*;
 
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
@@ -22,4 +25,16 @@ public final class DriveConstants {
     public static final SwerveRequest.FieldCentric DRIVE_REQUEST = new SwerveRequest.FieldCentric()
             .withDeadband(MAX_SPEED * 0.1).withRotationalDeadband(MAX_ANGULAR_RATE * 0.1) // Add a 10% deadband
             .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
+
+    public static final Pose2d[] slowPoses = {
+            new Pose2d(-6.7, 0.0127, new Rotation2d(Math.PI)), // TAG 1
+           // new Pose2d(-5.47, 2.59, new Rotation2d(-Math.PI / 2)), // TAG 2
+            new Pose2d(-3.418999, -3.543301, new Rotation2d(Math.PI)), // TAG 8
+    };
+
+    public static final Pose2d[] fastPoses = {
+            new Pose2d(-6.3, 0.0127, new Rotation2d(Math.PI)), // TAG 1
+            //new Pose2d(-5.07, 2.59, new Rotation2d(-Math.PI / 2)), // TAG 2
+            new Pose2d(-3.568999, -3.543301, new Rotation2d(Math.PI)), // TAG 8
+    };
 }

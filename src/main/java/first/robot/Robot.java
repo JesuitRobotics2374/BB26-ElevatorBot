@@ -28,7 +28,7 @@ public class Robot extends OpModeRobot {
   public final DriveMechanism drivetrain = TunerConstants.createDrivetrain();
   public final VisionMechanism vision = new VisionMechanism();
   public final ElevatorMechanism elevator = new ElevatorMechanism();
-  public final ArmMechanism arm = new ArmMechanism();
+  // public final ArmMechanism arm = new ArmMechanism();
   public final IntakeMechanism intake = new IntakeMechanism();
 
   // Store the scheduler in a field for Epilogue to pick up and log for us
@@ -55,7 +55,7 @@ public class Robot extends OpModeRobot {
     // Update vision
     drivetrain.passGlobalEstimates(vision.getGlobalFieldPoses());
     elevator.updateAll();
-    arm.updateAll();
+    // arm.updateAll();
 
     // Update telemetry
     Telemetry.log("RobotPose", drivetrain.estimator.getEstimatedPose());

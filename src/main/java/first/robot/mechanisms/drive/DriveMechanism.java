@@ -182,20 +182,19 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
      * @return command that drives to the supplied pose
      */
 
-    public Command driveToPose(Pose2d pose, BooleanSupplier driverOverride) {
+    public Command driveToPose(Supplier<Pose2d> poseSupplier, double speedMult, BooleanSupplier driverOverride) {
         return run(coroutine -> {
-            System.out.println("DRIVING TO POSE: " + pose);
+            System.out.println("DRIVING TO POSE: " + poseSupplier.get().toString());
 
-            Pose2d activeGoal = pose;
+            Pose2d activeGoal = poseSupplier.get();
 
             LinearPath path = new LinearPath(
-                    new TrapezoidProfile.Constraints(
-                            TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * 0.5, 5),
+                    new TrapezoidProfile.Constraints(TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * speedMult, 5),
                     new TrapezoidProfile.Constraints(Math.PI, 2.0 * Math.PI));
 
-            PIDController xController = new PIDController(8.0, 1.0, 0.5);
-            PIDController yController = new PIDController(8.0, 1.0, 0.5);
-            PIDController headingController = new PIDController(5.0, 1., 0.5);
+            PIDController xController = new PIDController(8.0, 1.0, 0.25);
+            PIDController yController = new PIDController(6.0, 1.0, 0.25);
+            PIDController headingController = new PIDController(5.0, 1.0, 0.25);
 
             headingController.enableContinuousInput(-Math.PI, Math.PI);
 
@@ -212,19 +211,13 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                             SwerveRequest.ForwardPerspectiveValue.BlueAlliance)
                     .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
 
-            while (!driverOverride.getAsBoolean()) {
+            System.out.println("Finished at t=0: " + path.isFinished(0));
+
+            do {
                 double t = Utils.getCurrentTimeSeconds() - startTime;
 
-                // Once the trajectory finishes, hold the final pose.
-                LinearPath.State setpoint;
-
-                if (path.isFinished(t)) {
-                    setpoint = new LinearPath.State(
-                            activeGoal,
-                            new ChassisVelocities(0, 0, 0));
-                } else {
-                    setpoint = path.calculate(t, startState, activeGoal);
-                }
+                LinearPath.State setpoint = path.calculate(
+                        t, startState, activeGoal);
 
                 Pose2d measuredPose = estimator.getEstimatedPose();
 
@@ -243,13 +236,21 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                                 measuredPose.getRotation().getRadians(),
                                 setpoint.pose.getRotation().getRadians());
 
+                System.out.println(
+                        "t=" + t +
+                                " | vx=" + vx +
+                                " | vy=" + vy +
+                                " | omega=" + omega);
+
                 setControl(driveRequest.withVelocity(
                         new ChassisVelocities(vx, vy, omega)));
 
                 coroutine.yield();
-            }
 
-            // Stop pose control when the driver overrides.
+            } while (!path.isFinished(
+                    Utils.getCurrentTimeSeconds() - startTime)
+                    && !driverOverride.getAsBoolean());
+
             setControl(new SwerveRequest.Idle());
 
         })
@@ -257,6 +258,29 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                 .withPriority(5)
                 .named("Drive To Pose");
     }
+
+    public Command driveToNearestPose(Pose2d[] poses, double speedMult,
+        BooleanSupplier driverOverride) {
+
+    return driveToPose(() -> {
+        Pose2d currentPose = estimator.getEstimatedPose();
+
+        Pose2d nearestPose = null;
+        double nearestDistance = Double.MAX_VALUE;
+
+        for (Pose2d pose : poses) {
+            double distance = currentPose.getTranslation()
+                    .getDistance(pose.getTranslation());
+
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearestPose = pose;
+            }
+        }
+
+        return nearestPose;
+    }, speedMult, driverOverride);
+}
 
     private void applyPerspective() {
         if (!m_hasAppliedOperatorPerspective || DriverStationBackend.isDisabled()) {
