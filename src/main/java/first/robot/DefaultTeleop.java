@@ -27,12 +27,12 @@ public class DefaultTeleop implements OpMode {
 
     @Override
     public void start() {
-        // Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
-        //         .andThen(robot.arm.zeroArm())
-        //         .andThen(robot.arm.moveToPosition(1.0))
-        //         .andThen(robot.elevator.homingElevator())
-        //         .andThen(robot.elevator.changePosition(25))
-        //         .named("Initial Homing"));
+        Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
+                .andThen(robot.arm.zeroArm())
+                .andThen(robot.arm.moveToPosition(1.0))
+                .andThen(robot.elevator.homingElevator())
+                .andThen(robot.elevator.changePosition(25))
+                .named("Initial Homing"));
     }
 
     protected final void setDefaultCommands() {
@@ -63,18 +63,18 @@ public class DefaultTeleop implements OpMode {
         robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.5, this::driverIsOverriding));
         robot.driveController.rightBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25, this::driverIsOverriding));
 
-        // robot.operatorController.dpadUp()
-        //         .onTrue(moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));
+        robot.operatorController.dpadUp()
+                 .onTrue(moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));
 
-        // robot.operatorController.dpadRight().onTrue(moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
+        robot.operatorController.dpadRight().onTrue(moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
 
-        // robot.operatorController.dpadDown()
-        //         .onTrue(moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
+        robot.operatorController.dpadDown()
+                 .onTrue(moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
 
         robot.operatorController.dpadLeft().onTrue(scoreCommand(50, 0.35, 0.1));
 
         robot.operatorController.view().onTrue(robot.elevator.homingElevator());
-        // robot.operatorController.menu().onTrue(robot.arm.zeroArm());
+        robot.operatorController.menu().onTrue(robot.arm.zeroArm());
 
         robot.operatorController.a().onTrue(robot.intake.intake());
         robot.operatorController.x().onTrue(robot.intake.outtake());
@@ -82,24 +82,24 @@ public class DefaultTeleop implements OpMode {
         robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
         robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
 
-        // robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
-        // robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
+        robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
+        robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
     }
 
-//     private Command moveToSetpointTogether(double elevatorPos, double armPos) {
-//         return robot.elevator.moveToPosition(elevatorPos)
-//                 .alongWith(robot.arm.moveToPosition(armPos))
-//                 .named("Move to Setpoint Together");
-//     }
+     private Command moveToSetpointTogether(double elevatorPos, double armPos) {
+         return robot.elevator.moveToPosition(elevatorPos)
+                 .alongWith(robot.arm.moveToPosition(armPos))
+                 .named("Move to Setpoint Together");
+     }
 
-//     private Command moveToSetpointDelayed(double elevatorPos, double armPos, double delaySeconds) {
-//         Command delayedArm = Command.sequence(
-//                 Command.waitFor(Seconds.of(delaySeconds)).named("Arm Timer"),
-//                 robot.arm.moveToPosition(armPos)).named("Delayed Arm");
+     private Command moveToSetpointDelayed(double elevatorPos, double armPos, double delaySeconds) {
+         Command delayedArm = Command.sequence(
+                 Command.waitFor(Seconds.of(delaySeconds)).named("Arm Timer"),
+                 robot.arm.moveToPosition(armPos)).named("Delayed Arm");
 
-//         return Command.parallel(robot.elevator.moveToPosition(elevatorPos), delayedArm)
-//                 .named("Move to Setpoint");
-//     }
+         return Command.parallel(robot.elevator.moveToPosition(elevatorPos), delayedArm)
+                 .named("Move to Setpoint");
+     }
 
     private Command scoreCommand(double elevatorPos, double delayOuttake, double delayStop) {
         Command elevator = robot.elevator.moveToPosition(elevatorPos);
