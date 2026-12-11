@@ -18,7 +18,7 @@ public class IntakeMechanism implements Mechanism {
     private TalonFX intakeMotor;
     private CANrange canRange;
 
-    private boolean isIntaking;
+    private boolean isIntaking = false;
     private boolean isOuttaking = false;
     private int intakeDetectionClock = 0;
 
@@ -39,6 +39,7 @@ public class IntakeMechanism implements Mechanism {
         voltageIntakeLog = new DoubleLogEntry(log, "voltage/log");
 
         isIntaking = false;
+        isOuttaking = false;
     }
 
     public Command holdIntake() {
@@ -46,8 +47,9 @@ public class IntakeMechanism implements Mechanism {
             double distance = canRange.getDistance().getValueAsDouble();
 
             if (isOuttaking) {
+                System.out.println("MOTOR OUTTAKE BRANCH");
                 intakeMotor.setControl(
-                        new VoltageOut(-ArmConstants.INTAKE_VOLTAGE));
+                        new VoltageOut(ArmConstants.OUTTAKE_VOLTAGE));
             } else if (isIntaking) {
                 intakeMotor.setControl(
                         new VoltageOut(ArmConstants.INTAKE_VOLTAGE));
@@ -66,9 +68,7 @@ public class IntakeMechanism implements Mechanism {
             } else {
                 intakeMotor.setControl(new VoltageOut(0));
             }
-        })
-                .withPriority(-1)
-                .named("Hold Intake");
+        }).named("Hold Intake");
     }
 
     public Command pulseCommand() {
@@ -111,11 +111,6 @@ public class IntakeMechanism implements Mechanism {
         }).named("Toggle Intake");
     }
 
-    /**
-     * outtake at a set speed
-     * 
-     * @return
-     */
     public Command outtake() {
         return run(coroutine -> {
             isIntaking = false;
@@ -123,15 +118,31 @@ public class IntakeMechanism implements Mechanism {
 
             isOuttaking = !isOuttaking;
 
+            if (isOuttaking) {
+                intakeMotor.setControl(
+                        new VoltageOut(ArmConstants.OUTTAKE_VOLTAGE));
+            }
+
             System.out.println("Outtake toggled: " + isOuttaking);
-            return;
         }).named("Toggle Outtake");
+    }
+
+    public Command stop() {
+        return run(coroutine -> {
+            isIntaking = false;
+            isOuttaking = false;
+            intakeDetectionClock = 0;
+
+            intakeMotor.setControl(new VoltageOut(0));
+            return;
+        }).named("Stop Intake");
     }
 
     /**
      * return IsIntaking
      * 
-     * @return ey5qbh6;/     */
+     * @return ey5qbh6;/
+     */
     public boolean isRunning() {
         return Math.abs(intakeMotor.getRotorVelocity().getValueAsDouble()) > 0;
     }

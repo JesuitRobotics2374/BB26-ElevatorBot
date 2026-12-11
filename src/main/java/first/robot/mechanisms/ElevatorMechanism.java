@@ -68,6 +68,16 @@ public class ElevatorMechanism implements Mechanism {
     public void setTargetPos(double newTargetPos) {
         targetPos = newTargetPos;
     }
+
+    public Command setElevatorPos(double newElevatorPos) {
+        return run(coroutine -> {
+            elevatorMotor1.setPosition(newElevatorPos);
+            targetPos = newElevatorPos;
+            return;
+        })
+        .named("Elevator Set Position");
+    }
+
     /**
      * Background coroutine used when nothing is running to hold position.
      * @return

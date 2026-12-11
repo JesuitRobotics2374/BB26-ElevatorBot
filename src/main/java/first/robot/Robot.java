@@ -4,10 +4,15 @@
 
 package first.robot;
 
+import static org.wpilib.units.Units.Seconds;
+
+import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.datalog.DataLog;
 import org.wpilib.epilogue.Logged;
+
+import first.robot.constants.DriveConstants;
 import first.robot.constants.TunerConstants;
 import first.robot.mechanisms.ArmMechanism;
 import first.robot.mechanisms.ElevatorMechanism;
@@ -24,52 +29,91 @@ import org.wpilib.telemetry.Telemetry;
 
 @Logged
 public class Robot extends OpModeRobot {
-  // MECHANISMS
-  public final DriveMechanism drivetrain = TunerConstants.createDrivetrain();
-  public final VisionMechanism vision = new VisionMechanism();
-  public final ElevatorMechanism elevator = new ElevatorMechanism();
-  public final ArmMechanism arm = new ArmMechanism();
-  public final IntakeMechanism intake = new IntakeMechanism();
+        // MECHANISMS
+        public final DriveMechanism drivetrain = TunerConstants.createDrivetrain();
+        public final VisionMechanism vision = new VisionMechanism();
+        public final ElevatorMechanism elevator = new ElevatorMechanism();
+        public final ArmMechanism arm = new ArmMechanism();
+        public final IntakeMechanism intake = new IntakeMechanism();
 
-  // Store the scheduler in a field for Epilogue to pick up and log for us
-  private final Scheduler scheduler = Scheduler.getDefault();
+        // Store the scheduler in a field for Epilogue to pick up and log for us
+        private final Scheduler scheduler = Scheduler.getDefault();
 
-  public static DataLog dataLog = DataLogManager.getLog();
+        public static DataLog dataLog = DataLogManager.getLog();
 
-  private final Field2d field = new Field2d();
+        private final Field2d field = new Field2d();
 
-  // CONTROLLERS
-  public final CommandXboxController driveController = new CommandXboxController(0);
-  public final CommandXboxController operatorController = new CommandXboxController(1);
+        // CONTROLLERS
+        public final CommandXboxController driveController = new CommandXboxController(0);
+        public final CommandXboxController operatorController = new CommandXboxController(1);
 
-  /**
-   * Initializes the robot class and sets safe default commands for all its
-   * mechanisms.
-   */
-  public Robot() {
-    DataLogManager.start();
-  }
+        /**
+         * Initializes the robot class and sets safe default commands for all its
+         * mechanisms.
+         */
+        public Robot() {
+                DataLogManager.start();
+        }
 
-  @Override
-  public void robotPeriodic() {
-    // Update vision
-    drivetrain.passGlobalEstimates(vision.getGlobalFieldPoses());
-    elevator.updateAll();
-    // arm.updateAll();
+        @Override
+        public void robotPeriodic() {
+                // Update vision
+                drivetrain.passGlobalEstimates(vision.getGlobalFieldPoses());
+                elevator.updateAll();
+                // arm.updateAll();
 
-    // Update telemetry
-    Telemetry.log("RobotPose", drivetrain.estimator.getEstimatedPose());
-    
-    Pose2d currentPose = drivetrain.estimator.getEstimatedPose();
+                // Update telemetry
+                Telemetry.log("RobotPose", drivetrain.estimator.getEstimatedPose());
 
-    field.setRobotPose(currentPose);
-    Telemetry.log("Field", field);
-    Telemetry.log("RobotPose", currentPose);
+                Pose2d currentPose = drivetrain.estimator.getEstimatedPose();
 
-    Telemetry.log("Voltage", RobotController.getBatteryVoltage());
+                field.setRobotPose(currentPose);
+                Telemetry.log("Field", field);
+                Telemetry.log("RobotPose", currentPose);
 
+                Telemetry.log("Voltage", RobotController.getBatteryVoltage());
 
-    // Run the scheduler to poll triggers and execute our commands.
-    scheduler.run();
-  }
+                // Run the scheduler to poll triggers and execute our commands.
+                scheduler.run();
+        }
+
+        // HELPERS
+
+        public Command scoreCommand(double elevatorPos, double delayOuttake, double delayStop) {
+                Command elevatorMove = elevator.moveToPosition(elevatorPos);
+
+                Command delayedOuttake = Command.sequence(
+                                Command.waitFor(Seconds.of(delayOuttake))
+                                                .named("Outtake Start Delay"),
+                                intake.outtake(),
+                                Command.waitFor(Seconds.of(delayStop))
+                                                .named("Outtake Duration")
+                // .named("Outtake Duration"),
+                // intake.stop())
+                ).named("Delayed Outtake");
+
+                return Command.parallel(elevatorMove, delayedOuttake)
+                                .named("Score");
+        }
+
+        public Command moveToSetpointDelayed(double elevatorPos, double armPos, double delaySeconds) {
+                Command delayedArm = Command.sequence(
+                                Command.waitFor(Seconds.of(delaySeconds)).named("Arm Timer"),
+                                arm.moveToPosition(armPos)).named("Delayed Arm");
+
+                return Command.parallel(elevator.moveToPosition(elevatorPos), delayedArm)
+                                .named("Move to Setpoint");
+        }
+
+        public Command moveToSetpointTogether(double elevatorPos, double armPos) {
+                return elevator.moveToPosition(elevatorPos)
+                                .alongWith(arm.moveToPosition(armPos))
+                                .named("Move to Setpoint Together");
+        }
+
+        public boolean driverIsOverriding() {
+                return Math.abs(driveController.getLeftY()) > DriveConstants.TRANSLATION_DEADBAND
+                                || Math.abs(driveController.getLeftX()) > DriveConstants.TRANSLATION_DEADBAND
+                                || Math.abs(driveController.getRightX()) > DriveConstants.ROTATION_DEADBAND;
+        }
 }

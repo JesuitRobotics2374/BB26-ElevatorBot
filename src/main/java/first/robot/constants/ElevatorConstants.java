@@ -5,8 +5,9 @@
 package first.robot.constants;
 
 public final class ElevatorConstants {
-    public static final double MIN_HEIGHT = 1.0;
+    public static final double MIN_HEIGHT = 4.0;
     public static final double MAX_HEIGHT = 80;
+    public static final double SCORE_HEIGHT = 52.5;
 
     public static final double ELEVATOR_HOMING_VOLTAGE = -8;
     public static final double ELEVATOR_HOMING_SPIKE_CHANGE = 6;
