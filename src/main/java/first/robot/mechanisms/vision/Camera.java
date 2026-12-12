@@ -10,6 +10,8 @@ import org.photonvision.*;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 import org.photonvision.targeting.TargetCorner;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.fields.Field;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
@@ -37,6 +39,8 @@ public class Camera {
     private static final double XY_STD_DEV_COEFFICIENT = 0.01; // Standard deviation coefficient for x and y position
     private static final double THETA_STD_DEV_COEFFICIENT = 0.03; // Standard deviation coefficient for rotation
 
+    private int requestedPipelineIndex = -1;
+
     // Camera constants - FOR THE COLOR CAM ONLY
     private static final double IMAGE_WIDTH = 1280.0;
     private static final double IMAGE_HEIGHT = 800.0;
@@ -53,6 +57,19 @@ public class Camera {
         APRIL_TAG,
         OBJECT,
         DISABLED // Skips the camera in all logic
+    }
+
+    public enum Pipeline {
+        APRIL_TAG(0),
+        BLUE_OBJECT(1),
+        RED_OBJECT(2),
+        BOTH_OBJECTS(3);
+
+        public final int index;
+
+        Pipeline(int index) {
+            this.index = index;
+        }
     }
 
     public Camera(String cameraName, Transform3d robotToCameraTransform, Type cameraType) {
@@ -93,6 +110,14 @@ public class Camera {
             }
         }
 
+        if (cameraType == Type.APRIL_TAG) {
+            camera.setPipelineIndex(Pipeline.APRIL_TAG.index);
+            requestedPipelineIndex = Pipeline.APRIL_TAG.index;
+        } else if (cameraType == Type.OBJECT) {
+            camera.setPipelineIndex(getAllianceObjectPipeline().index);
+            requestedPipelineIndex = getAllianceObjectPipeline().index;
+        }
+
         System.out.println("INITIALIZED: " + cameraName);
     }
 
@@ -110,6 +135,12 @@ public class Camera {
 
         if (cameraType == Type.DISABLED) {
             latestResult = null; // Skip processing for disabled cameras
+            return;
+        }
+
+        // Wait until PhotonVision confirms the requested pipeline is active.
+        if (camera.getPipelineIndex() != requestedPipelineIndex) {
+            latestResult = null;
             return;
         }
 
@@ -325,6 +356,38 @@ public class Camera {
                                                                          // position relative to the robot
 
         return new Pose3d(adjustedPose.getTranslation(), adjustedPose.getRotation());
+    }
+
+    public void setPipeline(Pipeline pipeline) {
+        if (cameraType == Type.DISABLED) {
+            return;
+        }
+
+        // Don't allow a camera's processing role to mismatch its pipeline.
+        if (cameraType == Type.APRIL_TAG && pipeline != Pipeline.APRIL_TAG) {
+            return;
+        }
+
+        if (requestedPipelineIndex == pipeline.index) {
+            return;
+        }
+
+        requestedPipelineIndex = pipeline.index;
+
+        // Discard results from the previous pipeline.
+        latestResult = null;
+
+        camera.setPipelineIndex(pipeline.index);
+
+        System.out.println(cameraName + " switching to pipeline " + pipeline.index);
+    }
+
+    private static Pipeline getAllianceObjectPipeline() {
+        return DriverStationBackend.getAlliance()
+                .map(alliance -> alliance == Alliance.RED
+                        ? Pipeline.RED_OBJECT
+                        : Pipeline.BLUE_OBJECT)
+                .orElse(Pipeline.BLUE_OBJECT);
     }
 
     public boolean connected() {

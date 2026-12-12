@@ -10,6 +10,8 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandXboxController;
 import org.wpilib.datalog.DataLog;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.epilogue.Logged;
 
 import first.robot.constants.DriveConstants;
@@ -18,6 +20,7 @@ import first.robot.mechanisms.ArmMechanism;
 import first.robot.mechanisms.ElevatorMechanism;
 import first.robot.mechanisms.IntakeMechanism;
 import first.robot.mechanisms.drive.DriveMechanism;
+import first.robot.mechanisms.vision.Camera.Pipeline;
 import first.robot.mechanisms.vision.VisionMechanism;
 
 import org.wpilib.framework.OpModeRobot;
@@ -83,11 +86,10 @@ public class Robot extends OpModeRobot {
                 Command elevatorMove = elevator.moveToPosition(elevatorPos);
 
                 Command delayedOuttake = Command.sequence(
-                                Command.waitFor(Seconds.of(delayOuttake))
-                                                .named("Outtake Start Delay")
-                                //intake.outtake(),
-                                //Command.waitFor(Seconds.of(delayStop))
-                                                //.named("Outtake Duration")
+                                Command.waitFor(Seconds.of(delayOuttake)).named("Outtake Start Delay"),
+                                intake.outtake()
+                // Command.waitFor(Seconds.of(delayStop))
+                // .named("Outtake Duration")
                 // .named("Outtake Duration"),
                 // intake.stop())
                 ).named("Delayed Outtake");
@@ -115,5 +117,13 @@ public class Robot extends OpModeRobot {
                 return Math.abs(driveController.getLeftY()) > DriveConstants.TRANSLATION_DEADBAND
                                 || Math.abs(driveController.getLeftX()) > DriveConstants.TRANSLATION_DEADBAND
                                 || Math.abs(driveController.getRightX()) > DriveConstants.ROTATION_DEADBAND;
+        }
+
+        public Pipeline getAllianceObjectPipeline() {
+                return DriverStationBackend.getAlliance()
+                                .map(alliance -> alliance == Alliance.RED
+                                                ? Pipeline.RED_OBJECT
+                                                : Pipeline.BLUE_OBJECT)
+                                .orElse(Pipeline.BLUE_OBJECT);
         }
 }

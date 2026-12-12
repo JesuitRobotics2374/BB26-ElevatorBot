@@ -17,6 +17,6 @@ public class VisionConstants {
 
     public static final Type[] CAMERA_TYPES = {
         Type.APRIL_TAG,
-        Type.OBJECT
+        Type.APRIL_TAG
     };
 }

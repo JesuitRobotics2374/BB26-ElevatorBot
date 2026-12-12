@@ -33,12 +33,12 @@ public class DefaultAuto implements OpMode {
                         .andThen(robot.arm.zeroArm())
                         .andThen(robot.arm.moveToPosition(1.0))
                         .andThen(robot.drivetrain.driveToPose(() -> new Pose2d(-6.3, 0.0127, new Rotation2d(Math.PI)),
-                                        0.25, () -> false, false))
+                                        0.25, () -> false, false, 0))
                         .andThen(robot.moveToSetpointDelayed(75, ArmConstants.MAX_POS, 0.2))
-                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.1, () -> false, false))
+                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.1, () -> false, false, 0))
                         .andThen(robot.scoreCommand(ElevatorConstants.SCORE_HEIGHT, 0.35, 0.5))
                         // .andThen(robot.intake.stop())
-                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.1, () -> false, false))
+                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.1, () -> false, false, 0))
                         .named("Auto Sequence Forward Score"));
     }
 

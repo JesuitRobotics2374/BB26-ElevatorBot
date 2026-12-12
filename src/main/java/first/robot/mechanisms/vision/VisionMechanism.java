@@ -2,7 +2,9 @@ package first.robot.mechanisms.vision;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
+import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.math.geometry.Pose2d;
@@ -234,6 +236,15 @@ public class VisionMechanism implements Mechanism {
                 objectPose.getRotation());
 
         return new Pose3d(robotPose).transformBy(robotToObject);
+    }
+
+    public Command setCameraPipeline(int cameraIndex, Supplier<Camera.Pipeline> pipeline) {
+        return run(coroutine -> {
+            if (cameraIndex < 0 || cameraIndex >= cameras.length) {
+                System.out.println("Invalid camera index: " + cameraIndex);
+            } else {
+                cameras[cameraIndex].setPipeline(pipeline.get());
+            }}).named("Set Camera " + cameraIndex + " Pipeline to " + pipeline);
     }
 
     // ==============================

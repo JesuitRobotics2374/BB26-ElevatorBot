@@ -189,36 +189,39 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
             Supplier<Pose2d> poseSupplier,
             double speedMult,
             BooleanSupplier driverOverride,
-            boolean disableRotation) {
+            boolean disableRotation,
+            double stopOffset) {
 
         return run(coroutine -> {
-            // Capture the cone's position once.
+            // Capture the position once.
             Pose2d detectedGoal = poseSupplier.get();
 
             if (detectedGoal == null) {
-                System.out.println("No cone detected, aborting driveToPose");
+                System.out.println("No target detected, aborting driveToPose");
                 return;
             }
 
             Pose2d startPose = estimator.getEstimatedPose();
-            Rotation2d lockedRotation = startPose.getRotation();
+            
+            // Default to the actual target position
+            Translation2d stoppingPosition = detectedGoal.getTranslation();
 
-            // Find the point 0.2 m before the cone along the robot-to-cone line.
-            Translation2d robotToCone = detectedGoal.getTranslation()
-                    .minus(startPose.getTranslation());
+            if (stopOffset > 0) {
+                Translation2d robotToTarget = detectedGoal.getTranslation()
+                        .minus(startPose.getTranslation());
 
-            double distanceToCone = robotToCone.getNorm();
-            double stoppingDistance = Math.max(0.0, distanceToCone - 0.2);
+                double distanceToTarget = robotToTarget.getNorm();
+                double stoppingDistance = Math.max(0.0, distanceToTarget - stopOffset);
 
-            Translation2d stoppingPosition = startPose.getTranslation();
-            if (distanceToCone > 1e-6) {
-                stoppingPosition = startPose.getTranslation().plus(
-                        robotToCone.div(distanceToCone).times(stoppingDistance));
+                if (distanceToTarget > 1e-6) {
+                    stoppingPosition = startPose.getTranslation().plus(
+                            robotToTarget.div(distanceToTarget).times(stoppingDistance));
+                }
             }
 
             Pose2d activeGoal = new Pose2d(
                     stoppingPosition,
-                    disableRotation ? lockedRotation : detectedGoal.getRotation());
+                    disableRotation ? startPose.getRotation() : detectedGoal.getRotation());
 
             LinearPath path = new LinearPath(
                     new TrapezoidProfile.Constraints(
@@ -240,6 +243,8 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                     .withForwardPerspective(
                             SwerveRequest.ForwardPerspectiveValue.BlueAlliance)
                     .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
+            
+            System.out.println("Driving to pose: " + activeGoal + " from " + startPose);
 
             do {
                 double t = Utils.getCurrentTimeSeconds() - startTime;
@@ -278,7 +283,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     public Command driveToNearestPose(Pose2d[] poses, double speedMult, BooleanSupplier driverOverride,
-            boolean disableRotation) {
+            boolean disableRotation, double stopOffset) {
         return driveToPose(() -> {
             Pose2d currentPose = estimator.getEstimatedPose();
 
@@ -296,7 +301,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
             }
 
             return nearestPose;
-        }, speedMult, driverOverride, disableRotation);
+        }, speedMult, driverOverride, disableRotation, stopOffset);
     }
 
     /**
@@ -325,7 +330,6 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     public Command seedFieldCentricCommand() {
-
         m_hasAppliedOperatorPerspective = true;
 
         return run(coroutine -> {

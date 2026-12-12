@@ -28,6 +28,8 @@ public class PracticeTeleop implements OpMode {
                 .andThen(robot.elevator.homingElevator())
                 .andThen(robot.elevator.changePosition(25))
                 .named("Initial Homing"));
+
+        Scheduler.getDefault().schedule(robot.vision.setCameraPipeline(1, () -> robot.getAllianceObjectPipeline()));
     }
 
     protected final void setDefaultCommands() {
@@ -53,18 +55,23 @@ public class PracticeTeleop implements OpMode {
         // Reset field-centric heading
         robot.driveController.view().onTrue(robot.drivetrain.seedFieldCentricCommand());
 
-        robot.driveController.leftTrigger().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.5, () -> robot.driverIsOverriding(), false));
-        robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25, () -> robot.driverIsOverriding(), false));
+        robot.driveController.leftTrigger().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.5,
+                () -> robot.driverIsOverriding(), false, 0));
 
-        robot.driveController.y().onTrue(robot.drivetrain.driveToPose(() -> robot.vision.getNearestObjectGlobalPose(robot.drivetrain.estimator.getEstimatedPose()), 0.1, () -> robot.driverIsOverriding(), true));
+        robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25,
+                () -> robot.driverIsOverriding(), false, 0));
+
+        robot.driveController.y().onTrue(robot.drivetrain.driveToPose(
+                () -> robot.vision.getNearestObjectGlobalPose(robot.drivetrain.estimator.getEstimatedPose()), 0.1,
+                () -> robot.driverIsOverriding(), true, 0.4));
 
         robot.operatorController.dpadUp()
-                 .onTrue(robot.moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));
+                .onTrue(robot.moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));
 
         robot.operatorController.dpadRight().onTrue(robot.moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
 
         robot.operatorController.dpadDown()
-                 .onTrue(robot.moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
+                .onTrue(robot.moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
 
         robot.operatorController.dpadLeft().onTrue(robot.scoreCommand(50, 0.35, 1));
 
@@ -80,7 +87,6 @@ public class PracticeTeleop implements OpMode {
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
     }
-
 
     @Override
     public void periodic() {
