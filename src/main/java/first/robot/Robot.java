@@ -84,10 +84,10 @@ public class Robot extends OpModeRobot {
 
                 Command delayedOuttake = Command.sequence(
                                 Command.waitFor(Seconds.of(delayOuttake))
-                                                .named("Outtake Start Delay"),
-                                intake.outtake(),
-                                Command.waitFor(Seconds.of(delayStop))
-                                                .named("Outtake Duration")
+                                                .named("Outtake Start Delay")
+                                //intake.outtake(),
+                                //Command.waitFor(Seconds.of(delayStop))
+                                                //.named("Outtake Duration")
                 // .named("Outtake Duration"),
                 // intake.stop())
                 ).named("Delayed Outtake");

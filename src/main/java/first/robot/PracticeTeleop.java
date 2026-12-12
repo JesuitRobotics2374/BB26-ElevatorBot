@@ -53,8 +53,10 @@ public class PracticeTeleop implements OpMode {
         // Reset field-centric heading
         robot.driveController.view().onTrue(robot.drivetrain.seedFieldCentricCommand());
 
-        robot.driveController.leftTrigger().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.5, () -> robot.driverIsOverriding()));
-        robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25, () -> robot.driverIsOverriding()));
+        robot.driveController.leftTrigger().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.5, () -> robot.driverIsOverriding(), false));
+        robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25, () -> robot.driverIsOverriding(), false));
+
+        robot.driveController.y().onTrue(robot.drivetrain.driveToPose(() -> robot.vision.getNearestObjectGlobalPose(robot.drivetrain.estimator.getEstimatedPose()), 0.1, () -> robot.driverIsOverriding(), true));
 
         robot.operatorController.dpadUp()
                  .onTrue(robot.moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));

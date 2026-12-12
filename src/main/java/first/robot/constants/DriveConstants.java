@@ -8,6 +8,7 @@ import static org.wpilib.units.Units.*;
 
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
 
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
@@ -27,9 +28,9 @@ public final class DriveConstants {
             .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
 
     public static final Pose2d[] slowPoses = {
-            new Pose2d(-6.7, 0.0127, new Rotation2d(Math.PI)), // TAG 1
+            new Pose2d(-6.71, 0.0127, new Rotation2d(Math.PI)), // TAG 1
            // new Pose2d(-5.47, 2.59, new Rotation2d(-Math.PI / 2)), // TAG 2
-            new Pose2d(-3.968999, -3.543301, new Rotation2d(Math.PI)), // TAG 8
+            new Pose2d(-3.978999, -3.543301, new Rotation2d(Math.PI)), // TAG 8
     };
 
     public static final Pose2d[] fastPoses = {

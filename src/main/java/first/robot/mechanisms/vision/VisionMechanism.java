@@ -5,31 +5,37 @@ import java.util.List;
 
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Rotation3d;
 
 import first.robot.constants.VisionConstants;
+import first.robot.mechanisms.vision.Camera.Type;
 
-public class VisionMechanism implements Mechanism{
+public class VisionMechanism implements Mechanism {
     private Camera[] cameras;
 
-    private int numCams = VisionConstants.NUMBER_OF_CAMS; // Number of cameras on the robo
-    private Transform3d[] robotToCameraTransforms = VisionConstants.ROBOT_TO_CAMERA_TRANSFORMS; // Transform from robot to each camera
+    private int numCams = VisionConstants.NUMBER_OF_CAMS;
+    private Transform3d[] robotToCameraTransforms = VisionConstants.ROBOT_TO_CAMERA_TRANSFORMS;
+    private Type[] cameraTypes = VisionConstants.CAMERA_TYPES;
 
     public VisionMechanism() {
         cameras = new Camera[numCams];
 
         for (int i = 0; i < numCams; i++) {
-            cameras[i] = new Camera("Camera" + i, robotToCameraTransforms[i]);
+            cameras[i] = new Camera(
+                    "Camera" + i,
+                    robotToCameraTransforms[i],
+                    cameraTypes[i]);
         }
 
-       Scheduler.getDefault().addPeriodic(() -> update()); // Update every 20ms
+        Scheduler.getDefault().addPeriodic(() -> update());
     }
-    
+
     private void update() {
         if (numConnected() == 0) {
-            return; 
+            return;
         }
 
         for (Camera camera : cameras) {
@@ -40,8 +46,8 @@ public class VisionMechanism implements Mechanism{
     public int numConnected() {
         int count = 0;
 
-        for (int i = 0; i < numCams; i++) {
-            if (cameras[i].connected()) {
+        for (Camera camera : cameras) {
+            if (camera.connected()) {
                 count++;
             }
         }
@@ -49,12 +55,12 @@ public class VisionMechanism implements Mechanism{
         return count;
     }
 
+    // ==============================
+    // APRILTAG FUNCTIONS
+    // ==============================
+
     public List<PoseEstimateValue> getGlobalFieldPoses() {
         List<PoseEstimateValue> poses = new ArrayList<>();
-
-        if (numConnected() == 0) {
-            return poses;
-        }
 
         for (Camera camera : cameras) {
             PoseEstimateValue estimate = camera.getGlobalFieldPose();
@@ -70,10 +76,6 @@ public class VisionMechanism implements Mechanism{
     public List<Integer> getVisibleTagIDs() {
         List<Integer> visibleTagIDs = new ArrayList<>();
 
-        if (numConnected() == 0) {
-            return visibleTagIDs;
-        }
-
         for (Camera camera : cameras) {
             List<Integer> cameraVisibleTags = camera.getVisibleTagIDs();
 
@@ -88,17 +90,11 @@ public class VisionMechanism implements Mechanism{
     }
 
     public boolean canSeeTag(int tagID) {
-        List<Integer> visibleTagIDs = getVisibleTagIDs();
-
-        return visibleTagIDs.contains(tagID);
+        return getVisibleTagIDs().contains(tagID);
     }
 
     public Pose3d getTagRelativeToBot(int tagID) {
         ArrayList<Pose3d> tagPoses = new ArrayList<>();
-
-        if (numConnected() == 0) {
-            return averagePoses(tagPoses);
-        }
 
         for (Camera camera : cameras) {
             Pose3d tagPose = camera.getTagRelativeToBot(tagID);
@@ -115,17 +111,17 @@ public class VisionMechanism implements Mechanism{
         Pose3d tagPose = getTagRelativeToBot(tagID);
 
         if (tagPose == null) {
-            return -1; // Tag not visible
+            return -1;
         }
 
-        return tagPose.getTranslation().getNorm(); // Return the distance to the tag
+        return tagPose.getTranslation().getNorm();
     }
 
     public Pose3d getNearestTag() {
         List<Integer> visibleTagIDs = getVisibleTagIDs();
 
         if (visibleTagIDs.isEmpty()) {
-            return null; // No tags visible
+            return null;
         }
 
         Pose3d nearestTagPose = null;
@@ -133,8 +129,10 @@ public class VisionMechanism implements Mechanism{
 
         for (int tagID : visibleTagIDs) {
             Pose3d tagPose = getTagRelativeToBot(tagID);
+
             if (tagPose != null) {
                 double distance = tagPose.getTranslation().getNorm();
+
                 if (distance < nearestDistance) {
                     nearestDistance = distance;
                     nearestTagPose = tagPose;
@@ -145,9 +143,106 @@ public class VisionMechanism implements Mechanism{
         return nearestTagPose;
     }
 
+    // ==============================
+    // OBJECT DETECTION FUNCTIONS
+    // ==============================
+
+    /**
+     * Gets all detected objects relative to the robot.
+     *
+     * @return List of object poses relative to the robot.
+     */
+    public List<Pose3d> getObjectsRelativeToBot() {
+        List<Pose3d> objectPoses = new ArrayList<>();
+
+        for (Camera camera : cameras) {
+            objectPoses.addAll(camera.getObjectsRelativeToBot());
+        }
+
+        return objectPoses;
+    }
+
+    /**
+     * Gets the nearest detected object relative to the robot.
+     *
+     * @return Nearest object pose, or null if none are visible.
+     */
+    public Pose3d getNearestObjectRelativeToBot() {
+        List<Pose3d> objectPoses = getObjectsRelativeToBot();
+
+        Pose3d nearestObject = null;
+        double nearestDistance = Double.MAX_VALUE;
+
+        for (Pose3d objectPose : objectPoses) {
+            double distance = objectPose.getTranslation().getNorm();
+
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearestObject = objectPose;
+            }
+        }
+
+        return nearestObject;
+    }
+
+    /**
+     * Gets all detected objects in field coordinates.
+     *
+     * @param robotPose Current robot pose in field coordinates.
+     * @return List of global object poses.
+     */
+    public List<Pose2d> getObjectsGlobalPoses(Pose2d robotPose) {
+        List<Pose2d> globalPoses = new ArrayList<>();
+
+        if (robotPose == null) {
+            return globalPoses;
+        }
+
+        for (Pose3d objectPose : getObjectsRelativeToBot()) {
+            globalPoses.add(toGlobalPose(objectPose, robotPose).toPose2d());
+        }
+
+        return globalPoses;
+    }
+
+    /**
+     * Gets the nearest detected object in field coordinates.
+     *
+     * @param robotPose Current robot pose in field coordinates.
+     * @return Nearest object pose in field coordinates, or null.
+     */
+    public Pose2d getNearestObjectGlobalPose(Pose2d robotPose) {
+        if (robotPose == null) {
+            return null;
+        }
+
+        Pose3d objectPose = getNearestObjectRelativeToBot();
+
+        if (objectPose == null) {
+            return null;
+        }
+
+        return toGlobalPose(objectPose, robotPose).toPose2d();
+    }
+
+    /**
+     * Converts an object pose from robot coordinates to field coordinates.
+     */
+    private Pose3d toGlobalPose(Pose3d objectPose, Pose2d robotPose) {
+        Transform3d robotToObject = new Transform3d(
+                objectPose.getTranslation(),
+                objectPose.getRotation());
+
+        return new Pose3d(robotPose).transformBy(robotToObject);
+    }
+
+    // ==============================
+    // SHARED FUNCTIONS
+    // ==============================
+
     private Pose3d averagePoses(List<Pose3d> poses) {
         if (poses.isEmpty()) {
-            return null; // No poses to average
+            return null;
         }
 
         double avgX = 0;
@@ -161,12 +256,21 @@ public class VisionMechanism implements Mechanism{
             avgX += pose.getTranslation().getX();
             avgY += pose.getTranslation().getY();
             avgZ += pose.getTranslation().getZ();
+
             avgRotX += pose.getRotation().getX();
             avgRotY += pose.getRotation().getY();
             avgRotZ += pose.getRotation().getZ();
         }
 
         int count = poses.size();
-        return new Pose3d(avgX / count, avgY / count, avgZ / count, new Rotation3d(avgRotX / count, avgRotY / count, avgRotZ / count));
+
+        return new Pose3d(
+                avgX / count,
+                avgY / count,
+                avgZ / count,
+                new Rotation3d(
+                        avgRotX / count,
+                        avgRotY / count,
+                        avgRotZ / count));
     }
 }

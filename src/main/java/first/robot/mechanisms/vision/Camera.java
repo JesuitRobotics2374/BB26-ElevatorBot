@@ -1,6 +1,5 @@
 package first.robot.mechanisms.vision;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -10,12 +9,12 @@ import java.util.Optional;
 import org.photonvision.*;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
-import first.robot.constants.VisionConstants;
-
+import org.photonvision.targeting.TargetCorner;
 import org.wpilib.fields.Field;
-import org.wpilib.fields.Fields;
 import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.numbers.*;
@@ -24,6 +23,8 @@ import org.wpilib.system.Filesystem;
 public class Camera {
     private PhotonCamera camera;
     private String cameraName;
+    private Type cameraType; // Default to AprilTag detection
+
     private Transform3d robotToCameraTransform;
     private PhotonPoseEstimator poseEstimator;
     private PhotonPipelineResult latestResult;
@@ -36,32 +37,60 @@ public class Camera {
     private static final double XY_STD_DEV_COEFFICIENT = 0.01; // Standard deviation coefficient for x and y position
     private static final double THETA_STD_DEV_COEFFICIENT = 0.03; // Standard deviation coefficient for rotation
 
-    public Camera(String cameraName, Transform3d robotToCameraTransform) {
+    // Camera constants - FOR THE COLOR CAM ONLY
+    private static final double IMAGE_WIDTH = 1280.0;
+    private static final double IMAGE_HEIGHT = 800.0;
+    private static final double VERTICAL_FOV_DEG = 48.04;
+
+    // Camera intrinsics from calibration - FOR THE COLOR CAM ONLY
+    private static final double FX = 894.64; // pixels
+    private static final double FY = 897.66; // pixels
+
+    private static final double OBJECT_HEIGHT_M = 0.4572; // meters
+
+    // Enum for the type of object the camera detects
+    public enum Type {
+        APRIL_TAG,
+        OBJECT,
+        DISABLED // Skips the camera in all logic
+    }
+
+    public Camera(String cameraName, Transform3d robotToCameraTransform, Type cameraType) {
         this.camera = new PhotonCamera(cameraName);
         this.cameraName = cameraName;
         this.robotToCameraTransform = robotToCameraTransform;
-        
-        try {
-            Path fieldPath = Filesystem.getDeployDirectory()
-                    .toPath()
-                    .resolve("Bunnybots-2026.json");
-            
-            Field field = Field.loadFromFile(fieldPath);
+        this.cameraType = cameraType;
 
-            if (field == null) {
-                throw new IOException("Field layout is null after loading from file.");
-            }
-            if (field.getTags().isEmpty()) {
-                throw new IOException("Field layout has no AprilTags after loading from file.");
-            }
-            
-            this.poseEstimator = new PhotonPoseEstimator(
-                    field,
-                    robotToCameraTransform);
+        if (cameraType == Type.DISABLED) {
+            poseEstimator = null; // No pose estimator for disabled cameras
 
-        } catch (IOException e) {
-            System.err.println("Failed to load field layout for pose estimation.");
-            e.printStackTrace();
+            System.out.println(cameraName + " is disabled.");
+            return; // Skip initialization for disabled cameras
+        }
+
+        if (cameraType == Type.APRIL_TAG) {
+            try {
+                Path fieldPath = Filesystem.getDeployDirectory()
+                        .toPath()
+                        .resolve("Bunnybots-2026.json");
+
+                Field field = Field.loadFromFile(fieldPath);
+
+                if (field == null) {
+                    throw new IOException("Field layout is null after loading from file.");
+                }
+                if (field.getTags().isEmpty()) {
+                    throw new IOException("Field layout has no AprilTags after loading from file.");
+                }
+
+                this.poseEstimator = new PhotonPoseEstimator(
+                        field,
+                        robotToCameraTransform);
+
+            } catch (IOException e) {
+                System.err.println("Failed to load field layout for pose estimation.");
+                e.printStackTrace();
+            }
         }
 
         System.out.println("INITIALIZED: " + cameraName);
@@ -79,6 +108,11 @@ public class Camera {
             return; // Escape and set latestResult to null to avoid repeat values
         }
 
+        if (cameraType == Type.DISABLED) {
+            latestResult = null; // Skip processing for disabled cameras
+            return;
+        }
+
         disconnectCount = 0;
 
         List<PhotonPipelineResult> results = camera.getAllUnreadResults();
@@ -92,7 +126,7 @@ public class Camera {
     }
 
     public PoseEstimateValue getGlobalFieldPose() {
-        if (latestResult == null || !latestResult.hasTargets()) {
+        if (latestResult == null || !latestResult.hasTargets() || cameraType != Type.APRIL_TAG) {
             return null; // Return null if no targets or null result
         }
 
@@ -166,7 +200,7 @@ public class Camera {
     public ArrayList<Integer> getVisibleTagIDs() {
         ArrayList<Integer> visibleTagIDs = new ArrayList<>();
 
-        if (latestResult == null || !latestResult.hasTargets()) {
+        if (latestResult == null || !latestResult.hasTargets() || cameraType != Type.APRIL_TAG) {
             return visibleTagIDs; // No valid result
         }
 
@@ -182,8 +216,8 @@ public class Camera {
     }
 
     public Pose3d getTagRelativeToBot(int tagID) {
-        if (latestResult == null || !latestResult.hasTargets()) {
-            return null; // No valid result
+        if (latestResult == null || !latestResult.hasTargets() || cameraType != Type.APRIL_TAG) {
+            return null; // No valid result or not an AprilTag camera
         }
 
         for (PhotonTrackedTarget target : latestResult.getTargets()) {
@@ -195,6 +229,91 @@ public class Camera {
         }
 
         return null;
+    }
+
+    /**
+     * Get a list of all of the specific object poses of the type passed
+     * 
+     * @param type - The type to look for
+     * @return A list of all specific object poses of the type passed
+     */
+    public List<Pose3d> getObjectsRelativeToBot() {
+        ArrayList<Pose3d> poses = new ArrayList<>(); // Initialize the list
+
+        if (latestResult == null || !latestResult.hasTargets() || cameraType != Type.OBJECT) {
+            return poses;
+        }
+
+        for (PhotonTrackedTarget target : latestResult.getTargets()) { // Iterate through each target and add it
+            Pose3d pose = adjustPose(calculateObjectPose(target));
+
+            if (pose == null) { // Skip null poses
+                continue;
+            }
+
+            poses.add(pose);
+        }
+
+        return poses; // Return the list of poses
+    }
+
+    /**
+     * Calculates the 3D pose of the object relative to the camera using area
+     * percent.
+     *
+     * @param areaPercent - Percent of the total image area the object occupies
+     *                    (0-100)
+     * @param yawDeg      - Horizontal angle from PhotonVision (degrees)
+     * @param pitchDeg    - Vertical angle from PhotonVision (degrees)
+     * @param imageWidth  - Camera image width (pixels)
+     * @param imageHeight - Camera image height (pixels)
+     * @return Transform3d of the object in the camera frame
+     */
+    public static Transform3d calculateObjectPose(PhotonTrackedTarget target) {
+        if (target == null) {
+            return null;
+        }
+
+        List<TargetCorner> corners = target.getMinAreaRectCorners();
+
+        if (corners.size() != 4) {
+            return null;
+        }
+
+        double minX = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE;
+        double minY = Double.MAX_VALUE;
+        double maxY = -Double.MAX_VALUE;
+
+        for (TargetCorner corner : corners) {
+            minX = Math.min(minX, corner.x);
+            maxX = Math.max(maxX, corner.x);
+            minY = Math.min(minY, corner.y);
+            maxY = Math.max(maxY, corner.y);
+        }
+
+        double pixelWidth = maxX - minX;
+        double pixelHeight = maxY - minY;
+
+        if (pixelHeight <= 0) {
+            return null;
+        }
+
+        // Estimate depth from the apparent height of the cone
+        double depth = FY * OBJECT_HEIGHT_M / pixelHeight;
+
+        // Center of the bounding box
+        double centerX = (minX + maxX) / 2.0;
+        double centerY = (minY + maxY) / 2.0;
+
+        // Convert pixel coordinates to camera coordinates
+        double x = depth;
+        double y = -(centerX - IMAGE_WIDTH / 2.0) * depth / FX;
+        double z = -(centerY - IMAGE_HEIGHT / 2.0) * depth / FY;
+
+        return new Transform3d(
+                new Translation3d(x, y, z),
+                new Rotation3d());
     }
 
     private Pose3d adjustPose(Transform3d rawPose) {

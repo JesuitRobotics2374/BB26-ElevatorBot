@@ -42,8 +42,8 @@ public class CompTeleop implements OpMode {
         // Reset field-centric heading
         robot.driveController.view().onTrue(robot.drivetrain.seedFieldCentricCommand());
 
-        robot.driveController.leftTrigger().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.5, () -> robot.driverIsOverriding()));
-        robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25, () -> robot.driverIsOverriding()));
+        // robot.driveController.leftTrigger().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.5, () -> robot.driverIsOverriding()));
+        // robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25, () -> robot.driverIsOverriding()));
 
         robot.operatorController.dpadUp()
                  .onTrue(robot.moveToSetpointDelayed(ElevatorConstants.MAX_HEIGHT, ArmConstants.MAX_POS, 0.3));

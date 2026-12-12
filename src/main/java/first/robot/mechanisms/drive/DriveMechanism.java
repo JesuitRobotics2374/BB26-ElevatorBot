@@ -24,6 +24,7 @@ import first.robot.mechanisms.vision.PoseEstimateValue;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.linalg.Matrix;
@@ -175,21 +176,54 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     /**
-     * Drives in a straight line to a field pose using odometry.
+     * Drives to a fixed target pose, stopping 0.2 m before it.
      *
-     * @param pose supplies the target field pose (blue alliance
-     *             coordinates)
+     * @param poseSupplier    supplies the target field pose (blue alliance
+     *                        coordinates)
+     * @param speedMult       speed multiplier for the path
+     * @param driverOverride  ends the command when the driver overrides
+     * @param disableRotation prevents the robot from controlling its rotation
      * @return command that drives to the supplied pose
      */
+    public Command driveToPose(
+            Supplier<Pose2d> poseSupplier,
+            double speedMult,
+            BooleanSupplier driverOverride,
+            boolean disableRotation) {
 
-    public Command driveToPose(Supplier<Pose2d> poseSupplier, double speedMult, BooleanSupplier driverOverride) {
         return run(coroutine -> {
-            System.out.println("DRIVING TO POSE: " + poseSupplier.get().toString());
+            // Capture the cone's position once.
+            Pose2d detectedGoal = poseSupplier.get();
 
-            Pose2d activeGoal = poseSupplier.get();
+            if (detectedGoal == null) {
+                System.out.println("No cone detected, aborting driveToPose");
+                return;
+            }
+
+            Pose2d startPose = estimator.getEstimatedPose();
+            Rotation2d lockedRotation = startPose.getRotation();
+
+            // Find the point 0.2 m before the cone along the robot-to-cone line.
+            Translation2d robotToCone = detectedGoal.getTranslation()
+                    .minus(startPose.getTranslation());
+
+            double distanceToCone = robotToCone.getNorm();
+            double stoppingDistance = Math.max(0.0, distanceToCone - 0.2);
+
+            Translation2d stoppingPosition = startPose.getTranslation();
+            if (distanceToCone > 1e-6) {
+                stoppingPosition = startPose.getTranslation().plus(
+                        robotToCone.div(distanceToCone).times(stoppingDistance));
+            }
+
+            Pose2d activeGoal = new Pose2d(
+                    stoppingPosition,
+                    disableRotation ? lockedRotation : detectedGoal.getRotation());
 
             LinearPath path = new LinearPath(
-                    new TrapezoidProfile.Constraints(TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * speedMult, 5),
+                    new TrapezoidProfile.Constraints(
+                            TunerConstants.kSpeedAt12Volts.in(MetersPerSecond) * speedMult,
+                            5),
                     new TrapezoidProfile.Constraints(Math.PI, 2.0 * Math.PI));
 
             PIDController xController = new PIDController(8.0, 1.0, 0.25);
@@ -198,12 +232,8 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
 
             headingController.enableContinuousInput(-Math.PI, Math.PI);
 
-            Pose2d startPose = estimator.getEstimatedPose();
             ChassisVelocities startVelocity = getFieldVelocity();
-
-            LinearPath.State startState = new LinearPath.State(
-                    startPose, startVelocity);
-
+            LinearPath.State startState = new LinearPath.State(startPose, startVelocity);
             double startTime = Utils.getCurrentTimeSeconds();
 
             SwerveRequest.ApplyFieldVelocity driveRequest = new SwerveRequest.ApplyFieldVelocity()
@@ -211,36 +241,25 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                             SwerveRequest.ForwardPerspectiveValue.BlueAlliance)
                     .withDriveRequestType(DriveRequestType.OpenLoopVoltage);
 
-            System.out.println("Finished at t=0: " + path.isFinished(0));
-
             do {
                 double t = Utils.getCurrentTimeSeconds() - startTime;
 
-                LinearPath.State setpoint = path.calculate(
-                        t, startState, activeGoal);
-
+                LinearPath.State setpoint = path.calculate(t, startState, activeGoal);
                 Pose2d measuredPose = estimator.getEstimatedPose();
-
                 ChassisVelocities feedforward = setpoint.velocity;
 
                 double vx = feedforward.vx
-                        + xController.calculate(
-                                measuredPose.getX(), setpoint.pose.getX());
+                        + xController.calculate(measuredPose.getX(), setpoint.pose.getX());
 
                 double vy = feedforward.vy
-                        + yController.calculate(
-                                measuredPose.getY(), setpoint.pose.getY());
+                        + yController.calculate(measuredPose.getY(), setpoint.pose.getY());
 
-                double omega = feedforward.omega
-                        + headingController.calculate(
-                                measuredPose.getRotation().getRadians(),
-                                setpoint.pose.getRotation().getRadians());
-
-                System.out.println(
-                        "t=" + t +
-                                " | vx=" + vx +
-                                " | vy=" + vy +
-                                " | omega=" + omega);
+                double omega = disableRotation
+                        ? 0.0
+                        : feedforward.omega
+                                + headingController.calculate(
+                                        measuredPose.getRotation().getRadians(),
+                                        setpoint.pose.getRotation().getRadians());
 
                 setControl(driveRequest.withVelocity(
                         new ChassisVelocities(vx, vy, omega)));
@@ -252,35 +271,46 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                     && !driverOverride.getAsBoolean());
 
             setControl(new SwerveRequest.Idle());
-
         })
                 .whenCanceled(() -> setControl(new SwerveRequest.Idle()))
                 .withPriority(5)
                 .named("Drive To Pose");
     }
 
-    public Command driveToNearestPose(Pose2d[] poses, double speedMult,
-        BooleanSupplier driverOverride) {
+    public Command driveToNearestPose(Pose2d[] poses, double speedMult, BooleanSupplier driverOverride,
+            boolean disableRotation) {
+        return driveToPose(() -> {
+            Pose2d currentPose = estimator.getEstimatedPose();
 
-    return driveToPose(() -> {
-        Pose2d currentPose = estimator.getEstimatedPose();
+            Pose2d nearestPose = null;
+            double nearestDistance = Double.MAX_VALUE;
 
-        Pose2d nearestPose = null;
-        double nearestDistance = Double.MAX_VALUE;
+            for (Pose2d pose : poses) {
+                double distance = currentPose.getTranslation()
+                        .getDistance(pose.getTranslation());
 
-        for (Pose2d pose : poses) {
-            double distance = currentPose.getTranslation()
-                    .getDistance(pose.getTranslation());
-
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearestPose = pose;
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearestPose = pose;
+                }
             }
-        }
 
-        return nearestPose;
-    }, speedMult, driverOverride);
-}
+            return nearestPose;
+        }, speedMult, driverOverride, disableRotation);
+    }
+
+    /**
+     * Returns a target pose offset forward from the robot by a specified distance.
+     */
+    public Pose2d offsetPoseFromRobot(Pose2d target, Pose2d robotPose, double distance) {
+        Translation2d offset = new Translation2d(
+                distance * Math.cos(robotPose.getRotation().getRadians()),
+                distance * Math.sin(robotPose.getRotation().getRadians()));
+
+        return new Pose2d(
+                target.getTranslation().minus(offset),
+                target.getRotation());
+    }
 
     private void applyPerspective() {
         if (!m_hasAppliedOperatorPerspective || DriverStationBackend.isDisabled()) {

@@ -29,27 +29,16 @@ public class DefaultAuto implements OpMode {
 
     @Override
     public void start() {
-        // Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
-        //         .andThen(robot.arm.zeroArm())
-        //         .andThen(robot.arm.moveToPosition(ArmConstants.MAX_POS))
-        //         .andThen(robot.elevator.homingElevator())
-        //         .andThen(robot.elevator.changePosition(25))
-        //         .andThen(robot.drivetrain.driveToPose(() -> new Pose2d(-6.3, 0.0127, new Rotation2d(Math.PI)), 0.5, () -> false))
-        //         .andThen(robot.moveToSetpointDelayed(75, ArmConstants.MAX_POS, 0.2))
-        //         .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.1, () -> false))
-        //         .andThen(robot.scoreCommand(50, 0.35, 0.1))
-        //         .named("Auto Sequence Forward Score"));
-
         Scheduler.getDefault().schedule(robot.elevator.setElevatorPos(25)
                         .andThen(robot.arm.zeroArm())
                         .andThen(robot.arm.moveToPosition(1.0))
                         .andThen(robot.drivetrain.driveToPose(() -> new Pose2d(-6.3, 0.0127, new Rotation2d(Math.PI)),
-                                        0.25, () -> false))
+                                        0.25, () -> false, false))
                         .andThen(robot.moveToSetpointDelayed(75, ArmConstants.MAX_POS, 0.2))
-                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.1, () -> false))
+                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.1, () -> false, false))
                         .andThen(robot.scoreCommand(ElevatorConstants.SCORE_HEIGHT, 0.35, 0.5))
                         // .andThen(robot.intake.stop())
-                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.1, () -> false))
+                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.1, () -> false, false))
                         .named("Auto Sequence Forward Score"));
     }
 
