@@ -33,6 +33,8 @@ public class ElevatorMechanism implements Mechanism {
     public final DoubleLogEntry supplyCurrentLog;
     public final DoubleLogEntry velocityLog;
 
+    private Robot robot;
+
     // log ts
     private double velocity; //velocity of elevator motors, updated periodically
     private double statorCurrent; //stator current of elevator motors, updated periodically
@@ -42,7 +44,8 @@ public class ElevatorMechanism implements Mechanism {
     /**
      * Constructor for Elevator.
      */
-    public ElevatorMechanism() {
+    public ElevatorMechanism(Robot robot) {
+        this.robot = robot;
         this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS_s1);
         this.elevatorMotor2 = new TalonFX(Devices.ELEVATOR_MOTOR_2_ID, Devices.CANBUS_s1);
 
@@ -232,6 +235,19 @@ public class ElevatorMechanism implements Mechanism {
      */
     public double getVelocity() {
         return velocity;
+    }
+
+    public boolean isSafeToMoveDown() {
+        double tagDistanceX = Math.abs(robot.vision.getNearestTag().getX() - robot.drivetrain.estimator.getEstimatedPose().getX());
+        double tagDistanceY = Math.abs(robot.vision.getNearestTag().getY() - robot.drivetrain.estimator.getEstimatedPose().getY());
+
+        double distanceToTag = Math.sqrt(tagDistanceX * tagDistanceX + tagDistanceY * tagDistanceY);
+
+        if (distanceToTag < ElevatorConstants.ELEVATOR_SAFE_DISTANCE) {
+            return false;
+        } else {
+            return true;
+        }
     }
 
     /**

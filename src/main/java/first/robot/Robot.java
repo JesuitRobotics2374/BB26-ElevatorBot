@@ -37,7 +37,7 @@ public class Robot extends OpModeRobot {
         // MECHANISMS
         public final DriveMechanism drivetrain = TunerConstants.createDrivetrain();
         public final VisionMechanism vision = new VisionMechanism();
-        public final ElevatorMechanism elevator = new ElevatorMechanism();
+        public final ElevatorMechanism elevator = new ElevatorMechanism(this);
         public final ArmMechanism arm = new ArmMechanism();
         public final IntakeMechanism intake = new IntakeMechanism();
 

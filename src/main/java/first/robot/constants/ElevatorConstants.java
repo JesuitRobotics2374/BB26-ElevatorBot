@@ -13,4 +13,5 @@ public final class ElevatorConstants {
     public static final double ELEVATOR_HOMING_SPIKE_CHANGE = 6;
 
     public static final double ELEVATOR_FAULT_SPIKE = 6;
+    public static final double ELEVATOR_SAFE_DISTANCE = 0.7;
 }

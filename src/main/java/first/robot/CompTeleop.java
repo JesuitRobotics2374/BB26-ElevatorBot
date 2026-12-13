@@ -50,12 +50,12 @@ public class CompTeleop implements OpMode {
 
         robot.operatorController.dpadRight().onTrue(robot.moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
 
-        robot.operatorController.dpadDown()
+        robot.operatorController.dpadDown().and(() -> robot.elevator.isSafeToMoveDown())
                  .onTrue(robot.moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
 
         robot.operatorController.dpadLeft().onTrue(robot.scoreCommand(50, 0.35, 1));
 
-        robot.operatorController.view().onTrue(robot.elevator.homingElevator());
+        robot.operatorController.view().and(() -> robot.elevator.isSafeToMoveDown()).onTrue(robot.elevator.homingElevator());
         robot.operatorController.menu().onTrue(robot.arm.zeroArm());
 
         robot.operatorController.a().onTrue(robot.intake.intake());
