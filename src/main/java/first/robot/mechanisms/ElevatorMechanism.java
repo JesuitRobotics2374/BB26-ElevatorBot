@@ -14,18 +14,20 @@ import org.wpilib.units.measure.Time;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
+import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+
 import first.robot.constants.Configs;
 import first.robot.constants.Devices;
 import first.robot.constants.ElevatorConstants;
 import first.robot.Robot;
 
 public class ElevatorMechanism implements Mechanism {
-    private TalonFX elevatorMotor1; //motor 1
-    private TalonFX elevatorMotor2; //motor 2
-    private double elevatorPos = 0.0; // current elevator pos updated by deault command
+    private TalonFX elevatorMotor1; // motor 1
+    private TalonFX elevatorMotor2; // motor 2
+    private double elevatorPos; // current elevator pos updated by deault command
     private double targetPos; // desired elevator pos
 
     public final DoubleLogEntry voltageLog;
@@ -33,15 +35,13 @@ public class ElevatorMechanism implements Mechanism {
     public final DoubleLogEntry supplyCurrentLog;
     public final DoubleLogEntry velocityLog;
 
-    // log ts
-    private double velocity; //velocity of elevator motors, updated periodically
-    private double statorCurrent; //stator current of elevator motors, updated periodically
-    private double supplyCurrent; //supply current of elevator motors, updated periodically
-    private double voltage; //voltage of elevator motors, updated periodically
+    // log
+    private double velocity; // velocity of elevator motors, updated periodically
+    private double statorCurrent; // stator current of elevator motors, updated periodically
+    private double supplyCurrent; // supply current of elevator motors, updated periodically
+    private double voltage; // voltage of elevator motors, updated periodically
 
-    /**
-     * Constructor for Elevator.
-     */
+    /** Constructs the elevator mechanism and initializes motors, follower mode, and logging. */
     public ElevatorMechanism() {
         this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS_s1);
         this.elevatorMotor2 = new TalonFX(Devices.ELEVATOR_MOTOR_2_ID, Devices.CANBUS_s1);
@@ -62,41 +62,82 @@ public class ElevatorMechanism implements Mechanism {
     }
 
     /**
-     * Sets the new targetPos for holdAtPosition
-     * @param newTargetPos
+     * Sets the elevator target position used by position-holding logic.
+     *
+     * @param newTargetPos desired elevator position
      */
     public void setTargetPos(double newTargetPos) {
         targetPos = newTargetPos;
     }
 
+    /**
+     * Creates a command that sets the elevator encoder position and target position.
+     *
+     * @param newElevatorPos position to set
+     * @return command that applies the elevator position
+     */
     public Command setElevatorPos(double newElevatorPos) {
         return run(coroutine -> {
             elevatorMotor1.setPosition(newElevatorPos);
             targetPos = newElevatorPos;
             return;
         })
-        .named("Elevator Set Position");
+                .named("Elevator Set Position");
+    }
+
+    /** Creates a command that stops the elevator and preserves its current target. */
+    public Command stopElevator() {
+        return run(coroutine -> {
+            elevatorMotor1.stopMotor();
+
+            targetPos = elevatorPos;
+        })
+                .named("Stop Elevator");
     }
 
     /**
-     * Background coroutine used when nothing is running to hold position.
-     * @return
+     * Creates a command that continuously applies a requested elevator voltage.
+     *
+     * @param voltage voltage to apply
+     * @return command that moves the elevator with voltage
      */
+    public Command moveWithVoltage(double voltage) {
+        return run(coroutine -> {
+            while (true) {
+                elevatorMotor1.setControl(new VoltageOut(voltage));
+                coroutine.yield();
+            }
+        }).whenCanceled(() -> {
+            elevatorMotor1.stopMotor();
+            targetPos = elevatorPos;
+        })
+                .named("Move With Voltage");
+    }
+
+    /** Creates a command that corrects the target position to the current elevator position. */
+    public Command correctTargetPos() {
+        return run(coroutine -> {
+            targetPos = elevatorPos;
+        })
+                .named("Correct Target Pos");
+    }
+
+    /** Creates a repeating command that holds the elevator at its target position. */
     public Command holdAtPosition() {
-        System.out.println("Hold at Position");
         return run(coroutine -> {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
             coroutine.yield();
         })
-        .named("Hold at Position");
-
+                .named("Hold at Position");
     }
+
     /**
-     * Moves to position and changes target pos
-     * @param newPos 
-     * @return
+     * Creates a command that moves the elevator to an absolute position.
+     *
+     * @param newPos desired elevator position
+     * @return command that moves the elevator
      */
     public Command moveToPosition(double newPos) {
         return run(coroutine -> {
@@ -105,44 +146,51 @@ public class ElevatorMechanism implements Mechanism {
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
 
             double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
-            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ElevatorConstants.ELEVATOR_FAULT_SPIKE));
+            coroutine.waitUntil(
+                    () -> atPosition(targetPos) || isStalled(initialCurrent, ElevatorConstants.ELEVATOR_FAULT_SPIKE));
             System.out.println("Target Position: " + targetPos);
             return;
         })
-        .named("Move to Position");
+                .named("Move to Position");
     }
-     
+
     /**
-     * Moves up or down by a specific amount based on the delta provided. (In rotations)
-     * @param delta
-     * @return
+     * Creates a command that moves the elevator by a relative position change.
+     *
+     * @param delta position change in rotations
+     * @return command that changes the elevator position
      */
     public Command changePosition(double delta) {
         return run(coroutine -> {
-            targetPos = Math.clamp(elevatorMotor1.getPosition().getValueAsDouble() + delta, ElevatorConstants.MIN_HEIGHT, ElevatorConstants.MAX_HEIGHT);
-            System.out.println("Elevator Position: " + elevatorMotor1.getPosition().getValueAsDouble());
+            targetPos = Math.clamp(elevatorPos + delta,
+                    ElevatorConstants.MIN_HEIGHT, ElevatorConstants.MAX_HEIGHT);
+            System.out.println("Elevator Position: " + elevatorPos);
 
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
             elevatorMotor1.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
-            
+
             double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
-            coroutine.waitUntil(() -> atPosition(targetPos) || isStalled(initialCurrent, ElevatorConstants.ELEVATOR_FAULT_SPIKE));
+            coroutine.waitUntil(
+                    () -> atPosition(targetPos) || isStalled(initialCurrent, ElevatorConstants.ELEVATOR_FAULT_SPIKE));
 
             System.out.println("Target Position: " + targetPos);
-            
+
             return;
         })
-        .named("Move to Position");
-    }
-
-    private boolean atPosition(double newPos) {
-        return Math.abs(elevatorMotor1.getPosition().getValueAsDouble() - newPos) <= 0.4;
+                .named("Move to Position");
     }
 
     /**
-     * Finds the 0 position and goes to ground 0.
-     * @return
+     * Checks whether the elevator is within tolerance of a target position.
+     *
+     * @param newPos target position to check
+     * @return true if the elevator is at the target position
      */
+    private boolean atPosition(double newPos) {
+        return Math.abs(elevatorPos - newPos) <= 0.4;
+    }
+
+    /** Creates a command that drives the elevator downward until a stall is detected. */
     public Command homingElevator() {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = ElevatorConstants.ELEVATOR_HOMING_SPIKE_CHANGE;
@@ -152,7 +200,6 @@ public class ElevatorMechanism implements Mechanism {
             try {
                 Thread.sleep(50);
             } catch (InterruptedException e) {
-                // TODO Auto-generated catch block
                 e.printStackTrace();
             }
 
@@ -163,13 +210,10 @@ public class ElevatorMechanism implements Mechanism {
             elevatorMotor1.setVoltage(0.0);
             return;
         })
-        .named("Zero Elevator");
+                .named("Zero Elevator");
     }
 
-    /**
-     * Raises the elevator until the current spike. It will 
-     * @return
-     */
+    /** Creates a command that raises the elevator until a stall is detected. */
     public Command findMax() {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = ElevatorConstants.ELEVATOR_HOMING_SPIKE_CHANGE;
@@ -181,63 +225,52 @@ public class ElevatorMechanism implements Mechanism {
 
             elevatorMotor1.setVoltage(0.0);
 
-            System.out.println("Max Height (rotations): " + elevatorMotor1.getPosition());
-            
+            System.out.println("Max Height (rotations): " + elevatorPos);
+
             coroutine.park();
         })
-        .named("Find Max");
+                .named("Find Max");
     }
 
-    //HELPER FUNCTIONS
-
     /**
-     * If the current spikes and the velocity of the motor is within the error, so that the elevator is stalled, this function will return true.
-     * @param initialCurrent
-     * @param spikeChange
-     * @return boolean isStalled
+     * Checks whether either elevator motor is stalled compared with its initial current.
+     *
+     * @param initialCurrent current measured before motion began
+     * @param spikeChange current increase that indicates stalling
+     * @return true if either elevator motor is stalled
      */
     public boolean isStalled(double initialCurrent, double spikeChange) {
         double error = 0.1;
-        boolean isStalled1 = elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
-                            && Math.abs(elevatorMotor1.getVelocity().getValueAsDouble()) <= error;
-        boolean isStalled2 = elevatorMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange 
-                            && Math.abs(elevatorMotor2.getVelocity().getValueAsDouble()) <= error;
-        
+        boolean isStalled1 = elevatorMotor1.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange
+                && Math.abs(elevatorMotor1.getVelocity().getValueAsDouble()) <= error;
+        boolean isStalled2 = elevatorMotor2.getStatorCurrent().getValueAsDouble() - initialCurrent > spikeChange
+                && Math.abs(elevatorMotor2.getVelocity().getValueAsDouble()) <= error;
+
         if (isStalled1 || isStalled2) {
             System.out.println("Elevator Stalled");
         }
 
         return isStalled1 || isStalled2;
     }
-    
-    //GETTERS
 
-    /**
-     * Getter for targetPos
-     * @return
-     */
+    // GETTERS
+
+    /** Returns the elevator target position. */
     public double getTargetPos() {
         return targetPos;
     }
-    /**
-     * Getter for elevatorPos
-     * @return
-     */
+
+    /** Returns the elevator's current measured position. */
     public double getElevatorPos() {
         return elevatorPos;
     }
-    /**
-     * Getter for velocity
-     * @return
-     */
+
+    /** Returns the elevator motor's current velocity. */
     public double getVelocity() {
         return velocity;
     }
 
-    /**
-     * Updates different things, called by periodic in Robot.java.
-     * Datalog with elevatorPos, statorCurrent, supplyCurrent, velocity, and voltage.
-     */
+    /** Updates elevator measurements and appends them to the data log. */
     public void updateAll() {
         elevatorPos = elevatorMotor1.getPosition().getValueAsDouble();
 

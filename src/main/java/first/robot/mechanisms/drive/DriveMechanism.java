@@ -64,16 +64,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     double timeSinceLastEstimatorUpdate;
 
     /**
-     * Constructs a CTRE SwerveDrivetrain using the specified constants.
-     * <p>
-     * This constructs the underlying hardware devices, so users should not
-     * construct
-     * the devices themselves. If they need the devices, they can access them
-     * through
-     * getters in the classes.
-     *
-     * @param drivetrainConstants Drivetrain-wide constants for the swerve drive
-     * @param modules             Constants for each specific module
+     * Constructs the swerve drivetrain and initializes its estimator and periodic updates.
      */
     public DriveMechanism(
             SwerveDrivetrainConstants drivetrainConstants,
@@ -102,6 +93,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
         System.out.println("INITIALIZED: DRIVETRAIN");
     }
 
+    /** Starts the simulation update thread for drivetrain state. */
     private void startSimThread() {
         m_lastSimTime = Utils.getCurrentTimeSeconds();
 
@@ -118,11 +110,10 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     /**
-     * Returns a command that applies the specified control request to this swerve
-     * drivetrain.
+     * Creates a command that continuously applies the supplied swerve request.
      *
-     * @param request Function returning the request to apply
-     * @return Command to run
+     * @param requestSupplier supplies the swerve control request
+     * @return command that applies the supplied request
      */
     public Command applyRequest(Supplier<SwerveRequest> requestSupplier) {
         System.out.println("DEFAULT DRIVE RUNNING");
@@ -130,6 +121,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                 .withPriority(1).named("applyRequest");
     }
 
+    /** Updates odometry and field telemetry, and applies the best available vision estimate. */
     private void updateLocation() {
         estimator.odometryUpdate(getGyroscopeRotation(), getSwerveModulePositions());
 
@@ -176,13 +168,13 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     /**
-     * Drives to a fixed target pose, stopping 0.2 m before it.
+     * Drives to a target pose while following a generated linear path.
      *
-     * @param poseSupplier    supplies the target field pose (blue alliance
-     *                        coordinates)
-     * @param speedMult       speed multiplier for the path
-     * @param driverOverride  ends the command when the driver overrides
-     * @param disableRotation prevents the robot from controlling its rotation
+     * @param poseSupplier supplies the target field pose
+     * @param speedMult scales the maximum path velocity
+     * @param driverOverride ends the command when the driver takes control
+     * @param disableRotation prevents the command from controlling robot heading
+     * @param stopOffset stops this distance short of the target
      * @return command that drives to the supplied pose
      */
     public Command driveToPose(
@@ -282,6 +274,16 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                 .named("Drive To Pose");
     }
 
+    /**
+     * Creates a drive-to-pose command targeting the nearest pose in the supplied array.
+     *
+     * @param poses candidate target poses
+     * @param speedMult scales the maximum path velocity
+     * @param driverOverride ends the command when the driver takes control
+     * @param disableRotation prevents the command from controlling robot heading
+     * @param stopOffset stops this distance short of the target
+     * @return command that drives to the nearest target pose
+     */
     public Command driveToNearestPose(Pose2d[] poses, double speedMult, BooleanSupplier driverOverride,
             boolean disableRotation, double stopOffset) {
         return driveToPose(() -> {
@@ -305,7 +307,12 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     /**
-     * Returns a target pose offset forward from the robot by a specified distance.
+     * Returns a target pose offset backward from the target by the robot's forward direction.
+     *
+     * @param target target field pose
+     * @param robotPose current robot pose
+     * @param distance offset distance in meters
+     * @return pose translated along the robot's heading
      */
     public Pose2d offsetPoseFromRobot(Pose2d target, Pose2d robotPose, double distance) {
         Translation2d offset = new Translation2d(
@@ -317,6 +324,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
                 target.getRotation());
     }
 
+    /** Applies the alliance-specific operator forward direction to the drivetrain. */
     private void applyPerspective() {
         if (!m_hasAppliedOperatorPerspective || DriverStationBackend.isDisabled()) {
             DriverStationBackend.getAlliance().ifPresent(allianceColor -> {
@@ -329,6 +337,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
         }
     }
 
+    /** Creates a command that seeds the drivetrain's field-centric origin. */
     public Command seedFieldCentricCommand() {
         m_hasAppliedOperatorPerspective = true;
 
@@ -341,9 +350,10 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     /**
-     * Sets a current limit for the drive motors
-     * 
-     * @param current In amps to supply to each drive motor. -1 for default
+     * Sets supply and stator current limits for all drive motors.
+     *
+     * @param supply supply current limit in amps
+     * @param stator stator current limit in amps
      */
     public void setDriveCurrentLimit(double supply, double stator) {
         if (supply == -1) {
@@ -369,9 +379,10 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     }
 
     /**
-     * Sets a current limit for the steer motors
-     * 
-     * @param current In amps to supply to each steer motor. -1 for default
+     * Sets supply and stator current limits for all steer motors.
+     *
+     * @param supply supply current limit in amps
+     * @param stator stator current limit in amps
      */
     public void setSteerCurrentLimit(double supply, double stator) {
         if (supply == -1) {
@@ -395,18 +406,22 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
         }
     }
 
+    /** Returns the drivetrain's measured gyroscope rotation. */
     private Rotation2d getGyroscopeRotation() {
         return Rotation2d.fromDegrees(getState().Pose.getRotation().getDegrees());
     }
 
+    /** Returns the robot-relative chassis velocity from the module states. */
     public ChassisVelocities getChassisVelocity() {
         return getKinematics().toChassisVelocities(getState().ModuleVelocities);
     }
 
+    /** Returns the chassis velocity converted to field-relative coordinates. */
     public ChassisVelocities getFieldVelocity() {
         return getChassisVelocity().toFieldRelative(getGyroscopeRotation());
     }
 
+    /** Returns the measured position of each swerve module. */
     private SwerveModulePosition[] getSwerveModulePositions() {
         SwerveModulePosition[] smp = new SwerveModulePosition[4];
         @SuppressWarnings("rawtypes")
@@ -417,6 +432,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
         return smp;
     }
 
+    /** Supplies the latest global vision estimates to the drivetrain update loop. */
     public void passGlobalEstimates(List<PoseEstimateValue> estimates) {
         globalEstimates = estimates;
     }

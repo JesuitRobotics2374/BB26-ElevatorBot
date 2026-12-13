@@ -68,12 +68,6 @@ public class CompTeleop implements OpMode {
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));
     }
 
-    private boolean driverIsOverriding() {
-        return Math.abs(robot.driveController.getLeftY()) > DriveConstants.TRANSLATION_DEADBAND
-                || Math.abs(robot.driveController.getLeftX()) > DriveConstants.TRANSLATION_DEADBAND
-                || Math.abs(robot.driveController.getRightX()) > DriveConstants.ROTATION_DEADBAND;
-    }
-
     @Override
     public void periodic() {
 

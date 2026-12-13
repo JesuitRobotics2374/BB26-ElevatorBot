@@ -22,6 +22,7 @@ public class DefaultAuto implements OpMode {
 
     protected final void setDefaultCommands() {
         robot.elevator.setTargetPos(25);
+        
         robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
         robot.arm.setDefaultCommand(robot.arm.holdPosition());
         robot.intake.setDefaultCommand(robot.intake.holdIntake());

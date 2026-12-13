@@ -16,6 +16,6 @@ public final class Devices {
 
     public static final int ARM_MOTOR_ID = 42; //
     
-    public static final int CANRANGE_ID = 41; // ID for the CAN range sensor
-    public static final int INTAKE_MOTOR_ID = 43; // ID for the intake motor
+    public static final int CANRANGE_ID = 41; 
+    public static final int INTAKE_MOTOR_ID = 43;
 }

@@ -6,7 +6,6 @@ import first.robot.constants.ArmConstants;
 import first.robot.constants.Configs;
 
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.TalonFXSConfiguration;
 import com.ctre.phoenix6.hardware.TalonFXS;
 import com.ctre.phoenix6.signals.NeutralModeValue;
@@ -23,9 +22,6 @@ public class ArmMechanism implements Mechanism {
     private TalonFXS armMotor;
 
     private double targetPos; // target arm Position (placeholder)
-    private boolean isIntaking; // Whether arm is intaking or not
-    private double currentPosition; // the position of the arm currently
-
     public final DoubleLogEntry voltageArmLog;
 
     public final DoubleLogEntry statorCurrentLog;
@@ -35,9 +31,7 @@ public class ArmMechanism implements Mechanism {
     private double supplyCurrent; // supply current of elevator motors, updated periodically
     private double voltageArm; // voltage of elevator motors, updated periodically
 
-    /**
-     * Constructor for the ArmMechanism
-     */
+    /** Constructs the arm mechanism and initializes the motor and logging entries. */
     public ArmMechanism() {
         this.armMotor = new TalonFXS(Devices.ARM_MOTOR_ID, Devices.CANBUS_s1);
 
@@ -51,14 +45,12 @@ public class ArmMechanism implements Mechanism {
 
         statorCurrentLog = new DoubleLogEntry(log, "stator/log");
         supplyCurrentLog = new DoubleLogEntry(log, "supply/log");
-
-        isIntaking = false;
     }
 
     /**
-     * default command, always moves to setPoint and holds there (nonblocking
-     * 
-     * @return
+     * Creates a command that continuously moves to and holds the target position.
+     *
+     * @return command that holds the arm position
      */
     public Command holdPosition() {
         MotionMagicVoltage request = new MotionMagicVoltage(0);
@@ -69,6 +61,12 @@ public class ArmMechanism implements Mechanism {
         }).named("Hold Position");
     }
 
+    /**
+     * Creates a command that moves the arm to an absolute clamped position.
+     *
+     * @param newPos target arm position
+     * @return command that moves the arm
+     */
     public Command moveToPosition(double newPos) {
         return run(coroutine -> {
             targetPos = Math.clamp(newPos, ArmConstants.MIN_POS, ArmConstants.MAX_POS);
@@ -90,6 +88,12 @@ public class ArmMechanism implements Mechanism {
         }).named("Move Forward");
     }
 
+    /**
+     * Creates a command that changes the arm position by a relative offset.
+     *
+     * @param delta position change in mechanism units
+     * @return command that changes the arm position
+     */
     public Command changePosition(double delta) {
         return run(coroutine -> {
             double startingPosition = getCurrentPosition();
@@ -117,6 +121,7 @@ public class ArmMechanism implements Mechanism {
         }).named("Change Position");
     }
 
+    /** Returns a command that drives the arm into its zero-position limit. */
     public Command zeroArm() {
         return run(coroutine -> {
             double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
@@ -143,7 +148,6 @@ public class ArmMechanism implements Mechanism {
 
             armMotor.setPosition(0.0);
             targetPos = 0.0;
-            currentPosition = 0.0;
             armMotor.setVoltage(0.0);
 
             System.out.println("[ARM] Zeroing complete.");
@@ -154,10 +158,9 @@ public class ArmMechanism implements Mechanism {
     }
 
     /**
-     * Raises the arm until the current spike. It will print out the max position.
-     * Should only be used to debug.
-     * 
-     * @return Command to find the max position of the arm
+     * Creates a command that raises the arm until a stall is detected.
+     *
+     * @return command used to determine the arm's maximum position
      */
     public Command findMax() {
         double initialCurrent = armMotor.getStatorCurrent().getValueAsDouble();
@@ -175,21 +178,21 @@ public class ArmMechanism implements Mechanism {
     }
 
     /**
-     * Checks if the arm is at the specified position.
-     * 
-     * @param newPos The target position to check.
-     * @return true if the arm is at the target position, false otherwise.
+     * Checks whether the arm is at the specified position.
+     *
+     * @param newPos target position to check
+     * @return true if the arm is within the accepted position tolerance
      */
     private boolean atPosition(double newPos) {
         return Math.abs(armMotor.getPosition().getValueAsDouble() - newPos) <= 0.05;
     }
 
     /**
-     * Checks if the arm is stalled.
-     * 
-     * @param initialCurrent The initial current value.
-     * @param spikeChange    The change in current that indicates stalling.
-     * @return true if the arm is stalled, false otherwise.
+     * Checks whether the arm motor is stalled compared with its initial current.
+     *
+     * @param initialCurrent current measured before motion began
+     * @param spikeChange current increase that indicates stalling
+     * @return true if the arm is stalled
      */
     public boolean isStalled(double initialCurrent, double spikeChange) {
         double error = 0.05;
@@ -204,42 +207,27 @@ public class ArmMechanism implements Mechanism {
     }
 
     /**
-     * return target position
-     * 
-     * @param getNewTargetPos
-     * @return
+     * Sets and returns the target arm position.
+     *
+     * @param getNewTargetPos new target position
+     * @return resulting target position
      */
     public double getTargetPos(double getNewTargetPos) {
         return targetPos = getNewTargetPos;
     }
 
-    /**
-     * return current position
-     * 
-     * @return
-     */
+    /** Returns the arm motor's current position. */
     public double getCurrentPosition() {
         return armMotor.getPosition().getValueAsDouble();
     }
 
-    /**
-     * return velocity get from the motor
-     * 
-     * @return
-     */
+    /** Returns the arm motor's current velocity. */
     public double getVelocity() {
         return armMotor.getVelocity().getValueAsDouble();
     }
 
-    private int clock;
-
-    /**
-     * Updates the current, voltage, and other relevant data for the arm mechanism.
-     * This method should be called periodically to keep the data up-to-date.
-     */
+    /** Updates arm current and voltage measurements and appends them to the data log. */
     public void updateAll() {
-        currentPosition = armMotor.getPosition().getValueAsDouble();
-
         statorCurrent = armMotor.getStatorCurrent().getValueAsDouble();
         supplyCurrent = armMotor.getSupplyCurrent().getValueAsDouble();
         voltageArm = armMotor.getMotorVoltage().getValueAsDouble();

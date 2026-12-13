@@ -72,7 +72,7 @@ public class PracticeTeleop implements OpMode {
 
         robot.operatorController.dpadDown().onTrue(robot.runIfNotNearPoses(
                 robot.moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS),
-                DriveConstants.slowPoses,
+                robot.allTags,
                 () -> robot.drivetrain.estimator.getEstimatedPose()
         ));
 
@@ -84,8 +84,8 @@ public class PracticeTeleop implements OpMode {
         robot.operatorController.a().onTrue(robot.intake.intake());
         robot.operatorController.x().onTrue(robot.intake.outtake());
 
-        robot.operatorController.rightBumper().onTrue(robot.elevator.changePosition(10));
-        robot.operatorController.leftBumper().onTrue(robot.elevator.changePosition(-10.0));
+        robot.operatorController.rightBumper().whileTrue(robot.elevator.moveWithVoltage(ElevatorConstants.ELEVATOR_MANUAL_VOLTAGE));
+        robot.operatorController.leftBumper().onTrue(robot.elevator.moveWithVoltage(-ElevatorConstants.ELEVATOR_MANUAL_VOLTAGE));
 
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));

@@ -44,7 +44,6 @@ public class Camera {
     // Camera constants - FOR THE COLOR CAM ONLY
     private static final double IMAGE_WIDTH = 1280.0;
     private static final double IMAGE_HEIGHT = 800.0;
-    private static final double VERTICAL_FOV_DEG = 48.04;
 
     // Camera intrinsics from calibration - FOR THE COLOR CAM ONLY
     private static final double FX = 894.64; // pixels
@@ -72,6 +71,13 @@ public class Camera {
         }
     }
 
+    /**
+     * Constructs a camera, loading its field layout and selecting its initial pipeline.
+     *
+     * @param cameraName camera name configured in PhotonVision
+     * @param robotToCameraTransform transform from the robot frame to the camera frame
+     * @param cameraType detection role used by this camera
+     */
     public Camera(String cameraName, Transform3d robotToCameraTransform, Type cameraType) {
         this.camera = new PhotonCamera(cameraName);
         this.cameraName = cameraName;
@@ -121,6 +127,7 @@ public class Camera {
         System.out.println("INITIALIZED: " + cameraName);
     }
 
+    /** Updates the most recent unread pipeline result and tracks camera disconnects. */
     public void updateResults() {
         if (!connected()) {
             disconnectCount++;
@@ -156,6 +163,11 @@ public class Camera {
         latestResult = results.getLast(); // Get the most recent result
     }
 
+    /**
+     * Estimates the robot's field-relative pose using the latest camera result.
+     *
+     * @return a global pose estimate, or {@code null} if none is available
+     */
     public PoseEstimateValue getGlobalFieldPose() {
         if (latestResult == null || !latestResult.hasTargets() || cameraType != Type.APRIL_TAG) {
             return null; // Return null if no targets or null result
@@ -182,6 +194,12 @@ public class Camera {
         return null;
     }
 
+    /**
+     * Calculates position and rotation standard deviations for an estimated robot pose.
+     *
+     * @param e estimated robot pose to evaluate
+     * @return standard deviation matrix for x, y, and rotation
+     */
     private Matrix<N3, N1> calculateStdDevs(EstimatedRobotPose e) {
         List<PhotonTrackedTarget> targets = e.targetsUsed;
 
@@ -228,6 +246,11 @@ public class Camera {
         return estStdDevs;
     }
 
+    /**
+     * Returns the fiducial IDs visible in the latest AprilTag result.
+     *
+     * @return list of visible unique AprilTag IDs
+     */
     public ArrayList<Integer> getVisibleTagIDs() {
         ArrayList<Integer> visibleTagIDs = new ArrayList<>();
 
@@ -246,6 +269,12 @@ public class Camera {
         return visibleTagIDs;
     }
 
+    /**
+     * Gets the pose of a specific AprilTag relative to the robot.
+     *
+     * @param tagID fiducial ID to find
+     * @return tag pose adjusted into the robot frame, or {@code null} if unavailable
+     */
     public Pose3d getTagRelativeToBot(int tagID) {
         if (latestResult == null || !latestResult.hasTargets() || cameraType != Type.APRIL_TAG) {
             return null; // No valid result or not an AprilTag camera
@@ -263,10 +292,9 @@ public class Camera {
     }
 
     /**
-     * Get a list of all of the specific object poses of the type passed
-     * 
-     * @param type - The type to look for
-     * @return A list of all specific object poses of the type passed
+     * Gets poses for all detected objects relative to the robot.
+     *
+     * @return list of detected object poses in the robot frame
      */
     public List<Pose3d> getObjectsRelativeToBot() {
         ArrayList<Pose3d> poses = new ArrayList<>(); // Initialize the list
@@ -289,16 +317,10 @@ public class Camera {
     }
 
     /**
-     * Calculates the 3D pose of the object relative to the camera using area
-     * percent.
+     * Calculates a detected object's 3D transform from its bounding box.
      *
-     * @param areaPercent - Percent of the total image area the object occupies
-     *                    (0-100)
-     * @param yawDeg      - Horizontal angle from PhotonVision (degrees)
-     * @param pitchDeg    - Vertical angle from PhotonVision (degrees)
-     * @param imageWidth  - Camera image width (pixels)
-     * @param imageHeight - Camera image height (pixels)
-     * @return Transform3d of the object in the camera frame
+     * @param target Photon target containing the object bounding box
+     * @return transform of the object in the camera frame, or {@code null} if unavailable
      */
     public static Transform3d calculateObjectPose(PhotonTrackedTarget target) {
         if (target == null) {
@@ -326,7 +348,7 @@ public class Camera {
         double pixelWidth = maxX - minX;
         double pixelHeight = maxY - minY;
 
-        if (pixelHeight <= 0) {
+        if (pixelHeight <= 0 || pixelWidth <= 0) {
             return null;
         }
 
@@ -347,6 +369,12 @@ public class Camera {
                 new Rotation3d());
     }
 
+    /**
+     * Adjusts a camera-frame transform into the robot frame.
+     *
+     * @param rawPose transform relative to the camera
+     * @return pose relative to the robot, or {@code null} if unavailable
+     */
     private Pose3d adjustPose(Transform3d rawPose) {
         if (rawPose == null) {
             return null;
@@ -358,6 +386,11 @@ public class Camera {
         return new Pose3d(adjustedPose.getTranslation(), adjustedPose.getRotation());
     }
 
+    /**
+     * Requests an enabled camera pipeline if it is compatible with the camera role.
+     *
+     * @param pipeline pipeline to select
+     */
     public void setPipeline(Pipeline pipeline) {
         if (cameraType == Type.DISABLED) {
             return;
@@ -382,6 +415,7 @@ public class Camera {
         System.out.println(cameraName + " switching to pipeline " + pipeline.index);
     }
 
+    /** Returns the object-detection pipeline associated with the current alliance. */
     private static Pipeline getAllianceObjectPipeline() {
         return DriverStationBackend.getAlliance()
                 .map(alliance -> alliance == Alliance.RED
@@ -390,6 +424,7 @@ public class Camera {
                 .orElse(Pipeline.BLUE_OBJECT);
     }
 
+    /** Returns whether the camera is currently connected. */
     public boolean connected() {
         return camera.isConnected();
     }

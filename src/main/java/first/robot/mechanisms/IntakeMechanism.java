@@ -26,6 +26,7 @@ public class IntakeMechanism implements Mechanism {
 
     private double voltageIntake; // voltage of arm motor 2
 
+    /** Constructs the intake mechanism and initializes the motor and CANrange. */
     public IntakeMechanism() {
         this.intakeMotor = new TalonFX(Devices.INTAKE_MOTOR_ID, Devices.CANBUS_s1);
         this.canRange = new CANrange(Devices.CANRANGE_ID, Devices.CANBUS_s1);
@@ -42,6 +43,7 @@ public class IntakeMechanism implements Mechanism {
         isOuttaking = false;
     }
 
+    /** Creates a repeating command that holds, intakes, or outtakes based on intake state and sensor detection. */
     public Command holdIntake() {
         return runRepeatedly(() -> {
             double distance = canRange.getDistance().getValueAsDouble();
@@ -71,6 +73,7 @@ public class IntakeMechanism implements Mechanism {
         }).named("Hold Intake");
     }
 
+    /** Creates a pulsing intake command until an object is no longer detected or intaking toggles off. */
     public Command pulseCommand() {
         return run(coroutine -> {
             int clock = 0;
@@ -91,11 +94,7 @@ public class IntakeMechanism implements Mechanism {
                 .named("Pulse Command");
     }
 
-    /**
-     * Intake at a set speed
-     * 
-     * @return Command to intake
-     */
+    /** Creates a command that toggles intake operation on or off. */
     public Command intake() {
         return run(coroutine -> {
             isOuttaking = false;
@@ -111,6 +110,7 @@ public class IntakeMechanism implements Mechanism {
         }).named("Toggle Intake");
     }
 
+    /** Creates a command that toggles outtake operation on or off. */
     public Command outtake() {
         return run(coroutine -> {
             isIntaking = false;
@@ -127,6 +127,7 @@ public class IntakeMechanism implements Mechanism {
         }).named("Toggle Outtake");
     }
 
+    /** Creates a command that stops the motor and clears intake and outtake state. */
     public Command stop() {
         return run(coroutine -> {
             isIntaking = false;
@@ -138,15 +139,12 @@ public class IntakeMechanism implements Mechanism {
         }).named("Stop Intake");
     }
 
-    /**
-     * return IsIntaking
-     * 
-     * @return ey5qbh6;/
-     */
+    /** Returns whether the intake motor is currently moving. */
     public boolean isRunning() {
         return Math.abs(intakeMotor.getRotorVelocity().getValueAsDouble()) > 0;
     }
 
+    /** Updates the logged intake motor voltage measurement. */
     public void updateAll() {
         voltageIntake = intakeMotor.getMotorVoltage().getValueAsDouble();
 

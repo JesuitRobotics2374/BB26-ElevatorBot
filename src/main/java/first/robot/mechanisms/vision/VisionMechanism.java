@@ -22,6 +22,7 @@ public class VisionMechanism implements Mechanism {
     private Transform3d[] robotToCameraTransforms = VisionConstants.ROBOT_TO_CAMERA_TRANSFORMS;
     private Type[] cameraTypes = VisionConstants.CAMERA_TYPES;
 
+    /** Constructs the vision mechanism and initializes all configured cameras. */
     public VisionMechanism() {
         cameras = new Camera[numCams];
 
@@ -35,6 +36,7 @@ public class VisionMechanism implements Mechanism {
         Scheduler.getDefault().addPeriodic(() -> update());
     }
 
+    /** Updates the latest pipeline results for every connected camera. */
     private void update() {
         if (numConnected() == 0) {
             return;
@@ -45,6 +47,7 @@ public class VisionMechanism implements Mechanism {
         }
     }
 
+    /** Returns the number of cameras currently connected. */
     public int numConnected() {
         int count = 0;
 
@@ -61,6 +64,7 @@ public class VisionMechanism implements Mechanism {
     // APRILTAG FUNCTIONS
     // ==============================
 
+    /** Returns the latest valid global field-pose estimates from all cameras. */
     public List<PoseEstimateValue> getGlobalFieldPoses() {
         List<PoseEstimateValue> poses = new ArrayList<>();
 
@@ -75,6 +79,7 @@ public class VisionMechanism implements Mechanism {
         return poses;
     }
 
+    /** Returns all unique AprilTag IDs currently visible by connected cameras. */
     public List<Integer> getVisibleTagIDs() {
         List<Integer> visibleTagIDs = new ArrayList<>();
 
@@ -91,10 +96,22 @@ public class VisionMechanism implements Mechanism {
         return visibleTagIDs;
     }
 
+    /**
+     * Checks whether a specific AprilTag is currently visible.
+     *
+     * @param tagID fiducial ID to check
+     * @return true if the tag is visible
+     */
     public boolean canSeeTag(int tagID) {
         return getVisibleTagIDs().contains(tagID);
     }
 
+    /**
+     * Returns the average robot-relative pose of a specific AprilTag.
+     *
+     * @param tagID fiducial ID to locate
+     * @return average tag pose, or null if the tag is not visible
+     */
     public Pose3d getTagRelativeToBot(int tagID) {
         ArrayList<Pose3d> tagPoses = new ArrayList<>();
 
@@ -109,6 +126,12 @@ public class VisionMechanism implements Mechanism {
         return averagePoses(tagPoses);
     }
 
+    /**
+     * Gets the distance from the robot to a specific AprilTag.
+     *
+     * @param tagID fiducial ID to locate
+     * @return tag distance in meters, or -1 if the tag is not visible
+     */
     public double getDistanceToTag(int tagID) {
         Pose3d tagPose = getTagRelativeToBot(tagID);
 
@@ -119,6 +142,7 @@ public class VisionMechanism implements Mechanism {
         return tagPose.getTranslation().getNorm();
     }
 
+    /** Returns the visible AprilTag pose nearest to the robot. */
     public Pose3d getNearestTag() {
         List<Integer> visibleTagIDs = getVisibleTagIDs();
 
@@ -152,7 +176,7 @@ public class VisionMechanism implements Mechanism {
     /**
      * Gets all detected objects relative to the robot.
      *
-     * @return List of object poses relative to the robot.
+     * @return list of object poses relative to the robot
      */
     public List<Pose3d> getObjectsRelativeToBot() {
         List<Pose3d> objectPoses = new ArrayList<>();
@@ -167,7 +191,7 @@ public class VisionMechanism implements Mechanism {
     /**
      * Gets the nearest detected object relative to the robot.
      *
-     * @return Nearest object pose, or null if none are visible.
+     * @return nearest object pose, or null if none are visible
      */
     public Pose3d getNearestObjectRelativeToBot() {
         List<Pose3d> objectPoses = getObjectsRelativeToBot();
@@ -190,8 +214,8 @@ public class VisionMechanism implements Mechanism {
     /**
      * Gets all detected objects in field coordinates.
      *
-     * @param robotPose Current robot pose in field coordinates.
-     * @return List of global object poses.
+     * @param robotPose current robot pose in field coordinates
+     * @return list of global object poses
      */
     public List<Pose2d> getObjectsGlobalPoses(Pose2d robotPose) {
         List<Pose2d> globalPoses = new ArrayList<>();
@@ -210,8 +234,8 @@ public class VisionMechanism implements Mechanism {
     /**
      * Gets the nearest detected object in field coordinates.
      *
-     * @param robotPose Current robot pose in field coordinates.
-     * @return Nearest object pose in field coordinates, or null.
+     * @param robotPose current robot pose in field coordinates
+     * @return nearest object pose in field coordinates, or null
      */
     public Pose2d getNearestObjectGlobalPose(Pose2d robotPose) {
         if (robotPose == null) {
@@ -229,6 +253,10 @@ public class VisionMechanism implements Mechanism {
 
     /**
      * Converts an object pose from robot coordinates to field coordinates.
+     *
+     * @param objectPose pose relative to the robot
+     * @param robotPose current robot pose in field coordinates
+     * @return pose in field coordinates
      */
     private Pose3d toGlobalPose(Pose3d objectPose, Pose2d robotPose) {
         Transform3d robotToObject = new Transform3d(
@@ -238,6 +266,13 @@ public class VisionMechanism implements Mechanism {
         return new Pose3d(robotPose).transformBy(robotToObject);
     }
 
+    /**
+     * Creates a command that selects a pipeline for a specific camera.
+     *
+     * @param cameraIndex index of the camera to configure
+     * @param pipeline supplier for the pipeline to select
+     * @return command that sets the camera pipeline
+     */
     public Command setCameraPipeline(int cameraIndex, Supplier<Camera.Pipeline> pipeline) {
         return run(coroutine -> {
             if (cameraIndex < 0 || cameraIndex >= cameras.length) {
@@ -251,6 +286,12 @@ public class VisionMechanism implements Mechanism {
     // SHARED FUNCTIONS
     // ==============================
 
+    /**
+     * Computes the component-wise average of a list of 3D poses.
+     *
+     * @param poses poses to average
+     * @return average pose, or null if the list is empty
+     */
     private Pose3d averagePoses(List<Pose3d> poses) {
         if (poses.isEmpty()) {
             return null;
