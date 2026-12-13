@@ -70,8 +70,11 @@ public class PracticeTeleop implements OpMode {
 
         robot.operatorController.dpadRight().onTrue(robot.moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
 
-        robot.operatorController.dpadDown()
-                .onTrue(robot.moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS));
+        robot.operatorController.dpadDown().onTrue(robot.runIfNotNearPoses(
+                robot.moveToSetpointTogether(ElevatorConstants.MIN_HEIGHT, ArmConstants.MAX_POS),
+                DriveConstants.slowPoses,
+                () -> robot.drivetrain.estimator.getEstimatedPose()
+        ));
 
         robot.operatorController.dpadLeft().onTrue(robot.scoreCommand(50, 0.35, 1));
 

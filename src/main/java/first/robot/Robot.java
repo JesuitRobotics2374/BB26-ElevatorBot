@@ -6,6 +6,8 @@ package first.robot;
 
 import static org.wpilib.units.Units.Seconds;
 
+import java.util.function.Supplier;
+
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandXboxController;
@@ -111,6 +113,32 @@ public class Robot extends OpModeRobot {
                 return elevator.moveToPosition(elevatorPos)
                                 .alongWith(arm.moveToPosition(armPos))
                                 .named("Move to Setpoint Together");
+        }
+
+        /**
+         * Runs a command only if the robot is NOT within 0.5m of any
+         * of the supplied banned poses.
+         *
+         * @param command     command to conditionally execute
+         * @param bannedPoses poses where the command is NOT allowed to run
+         * @return original command or an empty command
+         */
+        public Command runIfNotNearPoses(Command command, Pose2d[] bannedPoses, Supplier<Pose2d> currentPoseSupplier) {
+                Pose2d currentPose = currentPoseSupplier.get();
+
+                for (Pose2d pose : bannedPoses) {
+                        double distance = currentPose.getTranslation()
+                                        .getDistance(pose.getTranslation());
+
+                        if (distance <= 0.75) {
+                                return Command.noRequirements(coroutine -> {
+                                        System.out.println("Within 0.75m of a protected pose. Command not run.");
+                                }).named("Print: Near Protected Pose");
+                        }
+                }
+
+                System.out.println("Not within 0.5m of any protected pose. Running command.");
+                return command;
         }
 
         public boolean driverIsOverriding() {
