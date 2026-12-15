@@ -10,6 +10,7 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.TalonFXSConfiguration;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorArrangementValue;
+import com.ctre.phoenix6.signals.NeutralModeValue;
 
 /** Add your docs here. */
 public class Configs {
@@ -53,6 +54,7 @@ public class Configs {
         motionMagicConfigs.MotionMagicJerk = 1500; // Target jerk in rps/s/s
 
         armConfiguration.Commutation.MotorArrangement = MotorArrangementValue.Minion_JST;
+        armConfiguration.MotorOutput.NeutralMode = NeutralModeValue.Brake;
         armConfiguration.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
         
         armConfiguration.CurrentLimits.SupplyCurrentLimitEnable = true;

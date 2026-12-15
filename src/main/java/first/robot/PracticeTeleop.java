@@ -47,7 +47,7 @@ public class PracticeTeleop implements OpMode {
         }));
 
         robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
-        robot.arm.setDefaultCommand(robot.arm.holdPosition());
+        //robot.arm.setDefaultCommand(robot.arm.holdPosition());
         robot.intake.setDefaultCommand(robot.intake.holdIntake());
     }
 
@@ -61,7 +61,7 @@ public class PracticeTeleop implements OpMode {
         robot.driveController.leftBumper().onTrue(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.25,
                 () -> robot.driverIsOverriding(), false, 0));
 
-        robot.driveController.y().onTrue(robot.drivetrain.driveToPose(
+        robot.driveController.rightBumper().onTrue(robot.drivetrain.driveToPose(
                 () -> robot.vision.getNearestObjectGlobalPose(robot.drivetrain.estimator.getEstimatedPose()), 0.1,
                 () -> robot.driverIsOverriding(), true, 0.4));
 
@@ -85,7 +85,7 @@ public class PracticeTeleop implements OpMode {
         robot.operatorController.x().onTrue(robot.intake.outtake());
 
         robot.operatorController.rightBumper().whileTrue(robot.elevator.moveWithVoltage(ElevatorConstants.ELEVATOR_MANUAL_VOLTAGE));
-        robot.operatorController.leftBumper().onTrue(robot.elevator.moveWithVoltage(-ElevatorConstants.ELEVATOR_MANUAL_VOLTAGE));
+        robot.operatorController.leftBumper().whileTrue(robot.elevator.moveWithVoltage(-ElevatorConstants.ELEVATOR_MANUAL_VOLTAGE));
 
         robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
         robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));

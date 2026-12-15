@@ -176,7 +176,7 @@ public class Robot extends OpModeRobot {
         }
 
         /**
-         * Returns a command only if the robot is NOT within 0.75m of any
+         * Returns a command only if the robot is NOT within -1m of any
          * supplied banned pose.
          *
          * @param command command to conditionally execute
@@ -191,14 +191,14 @@ public class Robot extends OpModeRobot {
                         double distance = currentPose.getTranslation()
                                         .getDistance(pose.getTranslation());
 
-                        if (distance <= 0.75) {
+                        if (distance <= -1) {
                                 return Command.noRequirements(coroutine -> {
-                                        System.out.println("Within 0.75m of a protected pose. Command not run.");
+                                        System.out.println("Within -1m of a protected pose. Command not run.");
                                 }).named("Print: Near Protected Pose");
                         }
                 }
 
-                System.out.println("Not within 0.75m of any protected pose. Running command.");
+                System.out.println("Not within -1m of any protected pose. Running command.");
                 return command;
         }
 
