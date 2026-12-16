@@ -53,10 +53,10 @@ public class ArmMechanism implements Mechanism {
      * @return command that holds the arm position
      */
     public Command holdPosition() {
-        MotionMagicVoltage request = new MotionMagicVoltage(0);
-
         return run(coroutine -> {
-            armMotor.setControl(request.withPosition(targetPos));
+            MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
+            armMotor.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
+            
             coroutine.yield();
         }).named("Hold Position");
     }
