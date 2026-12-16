@@ -20,7 +20,9 @@ import org.wpilib.epilogue.Logged;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.FieldTag;
 
+import first.robot.constants.ArmConstants;
 import first.robot.constants.DriveConstants;
+import first.robot.constants.ElevatorConstants;
 import first.robot.constants.TunerConstants;
 import first.robot.mechanisms.ArmMechanism;
 import first.robot.mechanisms.ElevatorMechanism;
@@ -86,7 +88,6 @@ public class Robot extends OpModeRobot {
                         for (FieldTag tag : fieldFile.getTags()) {
                                 allTags[i++] = tag.getPose().toPose2d();
                         }
-                                
 
                 } catch (IOException e) {
                         System.err.println("Failed to load field layout.");
@@ -122,11 +123,12 @@ public class Robot extends OpModeRobot {
         // HELPERS
 
         /**
-         * Creates a parallel score command that moves the elevator and begins delayed outtake.
+         * Creates a parallel score command that moves the elevator and begins delayed
+         * outtake.
          *
-         * @param elevatorPos target elevator position
+         * @param elevatorPos  target elevator position
          * @param delayOuttake seconds to wait before toggling outtake
-         * @param delayStop seconds reserved for stopping outtake, currently unused
+         * @param delayStop    seconds reserved for stopping outtake, currently unused
          * @return parallel elevator and delayed-outtake command
          */
         public Command scoreCommand(double elevatorPos, double delayOuttake, double delayStop) {
@@ -148,8 +150,8 @@ public class Robot extends OpModeRobot {
         /**
          * Creates a delayed arm move alongside an elevator move.
          *
-         * @param elevatorPos target elevator position
-         * @param armPos target arm position
+         * @param elevatorPos  target elevator position
+         * @param armPos       target arm position
          * @param delaySeconds seconds to wait before moving the arm
          * @return parallel elevator and delayed-arm command
          */
@@ -166,7 +168,7 @@ public class Robot extends OpModeRobot {
          * Creates a command that moves the elevator and arm to positions together.
          *
          * @param elevatorPos target elevator position
-         * @param armPos target arm position
+         * @param armPos      target arm position
          * @return parallel elevator and arm command
          */
         public Command moveToSetpointTogether(double elevatorPos, double armPos) {
@@ -176,33 +178,44 @@ public class Robot extends OpModeRobot {
         }
 
         /**
-         * Returns a command only if the robot is NOT within -1m of any
+         * Returns a command only if the robot is NOT within the specified distance of any
          * supplied banned pose.
          *
-         * @param command command to conditionally execute
-         * @param bannedPoses poses where the command is not allowed to run
+         * @param command             command to conditionally execute
+         * @param bannedPoses         poses where the command is not allowed to run
          * @param currentPoseSupplier supplier for the robot's current pose
+         * @param distanceThreshold   maximum distance to consider a pose "near"
          * @return original command, or an informational no-requirement command
          */
-        public Command runIfNotNearPoses(Command command, Pose2d[] bannedPoses, Supplier<Pose2d> currentPoseSupplier) {
-                Pose2d currentPose = currentPoseSupplier.get();
+        public Command runIfNotNearPoses(Command command, Pose2d[] bannedPoses, Supplier<Pose2d> currentPoseSupplier, double distanceThreshold) {
+                return Command.noRequirements(coroutine -> {
+                        Pose2d currentPose = currentPoseSupplier.get();
 
-                for (Pose2d pose : bannedPoses) {
-                        double distance = currentPose.getTranslation()
-                                        .getDistance(pose.getTranslation());
+                        boolean nearProtectedPose = false;
 
-                        if (distance <= -1) {
-                                return Command.noRequirements(coroutine -> {
-                                        System.out.println("Within -1m of a protected pose. Command not run.");
-                                }).named("Print: Near Protected Pose");
+                        for (Pose2d pose : bannedPoses) {
+                                double distance = currentPose.getTranslation()
+                                                .getDistance(pose.getTranslation());
+
+                                if (distance <= distanceThreshold) {
+                                        nearProtectedPose = true;
+                                        break;
+                                }
                         }
-                }
 
-                System.out.println("Not within -1m of any protected pose. Running command.");
-                return command;
+                        if (nearProtectedPose) {
+                                System.out.println("Within " + distanceThreshold + " of a protected pose. Command not run.");
+                        } else {
+                                Scheduler.getDefault().schedule(
+                                                command);
+                        }
+                }).named("Check Protected Poses");
         }
 
-        /** Returns whether the driver is applying enough joystick input to override automation. */
+        /**
+         * Returns whether the driver is applying enough joystick input to override
+         * automation.
+         */
         public boolean driverIsOverriding() {
                 return Math.abs(driveController.getLeftY()) > DriveConstants.TRANSLATION_DEADBAND
                                 || Math.abs(driveController.getLeftX()) > DriveConstants.TRANSLATION_DEADBAND
