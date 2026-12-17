@@ -82,7 +82,7 @@ public class ElevatorMechanism implements Mechanism {
             targetPos = newElevatorPos;
             return;
         })
-                .named("Elevator Set Position");
+                .named("Set Elevator Position");
     }
 
     /** Creates a command that stops the elevator and preserves its current target. */
@@ -111,7 +111,7 @@ public class ElevatorMechanism implements Mechanism {
             elevatorMotor1.stopMotor();
             targetPos = elevatorPos;
         })
-                .named("Move With Voltage");
+                .named("Move Elevator With Voltage");
     }
 
     /** Creates a command that corrects the target position to the current elevator position. */
@@ -119,7 +119,7 @@ public class ElevatorMechanism implements Mechanism {
         return run(coroutine -> {
             targetPos = elevatorPos;
         })
-                .named("Correct Target Pos");
+                .named("Correct Elevator Target Pos");
     }
 
     /** Creates a repeating command that holds the elevator at its target position. */
@@ -130,7 +130,7 @@ public class ElevatorMechanism implements Mechanism {
 
             coroutine.yield();
         })
-                .named("Hold at Position");
+                .named("Hold Elevator at Position");
     }
 
     /**
@@ -151,7 +151,7 @@ public class ElevatorMechanism implements Mechanism {
             System.out.println("Target Position: " + targetPos);
             return;
         })
-                .named("Move to Position");
+                .named("Move Elevator to Position");
     }
 
     /**
@@ -177,7 +177,7 @@ public class ElevatorMechanism implements Mechanism {
 
             return;
         })
-                .named("Move to Position");
+                .named("Change Elevator Position");
     }
 
     /**
@@ -229,7 +229,7 @@ public class ElevatorMechanism implements Mechanism {
 
             coroutine.park();
         })
-                .named("Find Max");
+                .named("Find Elevator Max");
     }
 
     /**

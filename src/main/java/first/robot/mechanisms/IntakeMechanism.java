@@ -91,7 +91,7 @@ public class IntakeMechanism implements Mechanism {
                 coroutine.yield();
             }
         })
-                .named("Pulse Command");
+                .named("Pulse Intake");
     }
 
     /** Creates a command that toggles intake operation on or off. */

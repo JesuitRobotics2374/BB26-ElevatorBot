@@ -1,19 +1,20 @@
-package first.robot;
+package first.robot.robotTeleops;
 
 import org.wpilib.command3.Scheduler;
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
 
+import first.robot.Robot;
 import first.robot.constants.ArmConstants;
 import first.robot.constants.DriveConstants;
 import first.robot.constants.ElevatorConstants;
 
 @Teleop
-public class PracticeTeleop implements OpMode {
+public class CompTeleop implements OpMode {
 
         protected final Robot robot;
 
-        public PracticeTeleop(Robot robot) {
+        public CompTeleop(Robot robot) {
                 this.robot = robot;
 
                 setDefaultCommands();
@@ -22,12 +23,7 @@ public class PracticeTeleop implements OpMode {
 
         @Override
         public void start() {
-                Scheduler.getDefault().schedule(robot.elevator.changePosition(15)
-                                .andThen(robot.arm.zeroArm())
-                                .andThen(robot.arm.moveToPosition(ArmConstants.MIN_POS))
-                                .andThen(robot.elevator.homingElevator())
-                                .andThen(robot.elevator.changePosition(25))
-                                .named("Initial Homing"));
+                Scheduler.getDefault().schedule(robot.intake.stop());
 
                 Scheduler.getDefault()
                                 .schedule(robot.vision.setCameraPipeline(1, () -> robot.getAllianceObjectPipeline()));
@@ -49,7 +45,7 @@ public class PracticeTeleop implements OpMode {
                 }));
 
                 robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
-                // robot.arm.setDefaultCommand(robot.arm.holdPosition());
+                robot.arm.setDefaultCommand(robot.arm.holdPosition());
                 robot.intake.setDefaultCommand(robot.intake.holdIntake());
         }
 
@@ -77,18 +73,9 @@ public class PracticeTeleop implements OpMode {
 
                 robot.operatorController.dpadRight().onTrue(robot.moveToSetpointDelayed(25, ArmConstants.MIN_POS, 0.2));
 
-                // robot.operatorController.dpadDown().onTrue(robot.runIfNotNearPoses(
-                //                 robot.moveToSetpointTogether(
-                //                                 ElevatorConstants.MIN_HEIGHT,
-                //                                 ArmConstants.MAX_POS),
-                //                 robot.allTags,
-                //                 () -> robot.drivetrain.estimator.getEstimatedPose(),
-                //                 DriveConstants.BANNED_POSE_DISTANCE_THRESHOLD));
-
-                 robot.operatorController.dpadDown().onTrue(robot.moveToSetpointTogether(
-                                                ElevatorConstants.MIN_HEIGHT,
-                                                ArmConstants.MAX_POS)
-                               );
+                robot.operatorController.dpadDown().onTrue(robot.moveToSetpointTogether(
+                                ElevatorConstants.MIN_HEIGHT,
+                                ArmConstants.MAX_POS));
 
                 robot.operatorController.dpadLeft().onTrue(robot.scoreCommand(50, 0.35, 1));
 

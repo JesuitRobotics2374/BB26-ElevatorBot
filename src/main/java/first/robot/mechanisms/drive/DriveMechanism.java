@@ -118,7 +118,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
     public Command applyRequest(Supplier<SwerveRequest> requestSupplier) {
         System.out.println("DEFAULT DRIVE RUNNING");
         return runRepeatedly(() -> this.setControl(requestSupplier.get()))
-                .withPriority(1).named("applyRequest");
+                .withPriority(1).named("Apply Drive Request");
     }
 
     /** Updates odometry and field telemetry, and applies the best available vision estimate. */
@@ -346,7 +346,7 @@ public class DriveMechanism extends TunerSwerveDrivetrain implements Mechanism {
             this.seedFieldCentric();
         })
                 .withPriority(3)
-                .named("Seed Field Centric");
+                .named("Seed Drivetrain");
     }
 
     /**

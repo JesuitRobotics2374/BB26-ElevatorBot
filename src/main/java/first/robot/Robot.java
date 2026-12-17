@@ -20,9 +20,7 @@ import org.wpilib.epilogue.Logged;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.FieldTag;
 
-import first.robot.constants.ArmConstants;
 import first.robot.constants.DriveConstants;
-import first.robot.constants.ElevatorConstants;
 import first.robot.constants.TunerConstants;
 import first.robot.mechanisms.ArmMechanism;
 import first.robot.mechanisms.ElevatorMechanism;
@@ -33,6 +31,8 @@ import first.robot.mechanisms.vision.VisionMechanism;
 
 import org.wpilib.framework.OpModeRobot;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StructPublisher;
 import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.system.DataLogManager;
 import org.wpilib.system.Filesystem;
@@ -54,6 +54,10 @@ public class Robot extends OpModeRobot {
         public static DataLog dataLog = DataLogManager.getLog();
 
         private final Field2d field = new Field2d();
+
+        private final StructPublisher<Pose2d> posePublisher = NetworkTableInstance.getDefault()
+                        .getStructTopic("RobotPose", Pose2d.struct)
+                        .publish();
 
         // CONTROLLERS
         public final CommandXboxController driveController = new CommandXboxController(0);
@@ -110,9 +114,9 @@ public class Robot extends OpModeRobot {
 
                 Pose2d currentPose = drivetrain.estimator.getEstimatedPose();
 
-                field.setRobotPose(currentPose);
-                Telemetry.log("Field", field);
                 Telemetry.log("RobotPose", currentPose);
+                posePublisher.set(currentPose);
+                field.setRobotPose(currentPose);
 
                 Telemetry.log("Voltage", RobotController.getBatteryVoltage());
 
@@ -136,15 +140,10 @@ public class Robot extends OpModeRobot {
 
                 Command delayedOuttake = Command.sequence(
                                 Command.waitFor(Seconds.of(delayOuttake)).named("Outtake Start Delay"),
-                                intake.outtake()
-                // Command.waitFor(Seconds.of(delayStop))
-                // .named("Outtake Duration")
-                // .named("Outtake Duration"),
-                // intake.stop())
-                ).named("Delayed Outtake");
+                                intake.outtake()).named("Delayed Outtake");
 
                 return Command.parallel(elevatorMove, delayedOuttake)
-                                .named("Score");
+                                .named("Score Command");
         }
 
         /**
@@ -161,7 +160,7 @@ public class Robot extends OpModeRobot {
                                 arm.moveToPosition(armPos)).named("Delayed Arm");
 
                 return Command.parallel(elevator.moveToPosition(elevatorPos), delayedArm)
-                                .named("Move to Setpoint");
+                                .named("Move to Setpoint Delayed");
         }
 
         /**
@@ -178,7 +177,8 @@ public class Robot extends OpModeRobot {
         }
 
         /**
-         * Returns a command only if the robot is NOT within the specified distance of any
+         * Returns a command only if the robot is NOT within the specified distance of
+         * any
          * supplied banned pose.
          *
          * @param command             command to conditionally execute
@@ -187,7 +187,8 @@ public class Robot extends OpModeRobot {
          * @param distanceThreshold   maximum distance to consider a pose "near"
          * @return original command, or an informational no-requirement command
          */
-        public Command runIfNotNearPoses(Command command, Pose2d[] bannedPoses, Supplier<Pose2d> currentPoseSupplier, double distanceThreshold) {
+        public Command runIfNotNearPoses(Command command, Pose2d[] bannedPoses, Supplier<Pose2d> currentPoseSupplier,
+                        double distanceThreshold) {
                 return Command.noRequirements(coroutine -> {
                         Pose2d currentPose = currentPoseSupplier.get();
 
@@ -204,12 +205,13 @@ public class Robot extends OpModeRobot {
                         }
 
                         if (nearProtectedPose) {
-                                System.out.println("Within " + distanceThreshold + " of a protected pose. Command not run.");
+                                System.out.println("Within " + distanceThreshold
+                                                + " of a protected pose. Command not run.");
                         } else {
                                 Scheduler.getDefault().schedule(
                                                 command);
                         }
-                }).named("Check Protected Poses");
+                }).named("Run If Not Near Poses");
         }
 
         /**

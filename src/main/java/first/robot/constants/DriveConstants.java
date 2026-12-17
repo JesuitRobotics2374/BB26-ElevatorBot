@@ -50,4 +50,13 @@ public final class DriveConstants {
                         new Pose2d(-0.0127, -2.540499, new Rotation2d(-Math.PI / 2)), // TAG 7
                         new Pose2d(-3.568999, -3.543301, new Rotation2d(Math.PI)), // TAG 8
         };
+
+        public static final Pose2d redLeftStartPose = new Pose2d(3.568999, -3.543301, new Rotation2d(0)); // TAG 6
+        public static final Pose2d blueLeftStartPose = new Pose2d(-3.568999, 3.543301, new Rotation2d(Math.PI)); // TAG 2
+
+        public static final Pose2d redCenterStartPose = new Pose2d(6.3, 0.0127, new Rotation2d(0)); // TAG 5
+        public static final Pose2d blueCenterStartPose = new Pose2d(-6.3, 0.0127, new Rotation2d(Math.PI)); // TAG 1
+
+        public static final Pose2d redRightStartPose = new Pose2d(3.568999, 3.543301, new Rotation2d(0)); // TAG 4
+        public static final Pose2d blueRightStartPose = new Pose2d(-3.568999, -3.543301, new Rotation2d(Math.PI)); // TAG 8
 }

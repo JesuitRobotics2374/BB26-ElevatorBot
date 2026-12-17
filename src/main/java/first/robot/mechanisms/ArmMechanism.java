@@ -58,7 +58,7 @@ public class ArmMechanism implements Mechanism {
             armMotor.setControl(m_request.withEnableFOC(true).withOverrideBrakeDurNeutral(true));
             
             coroutine.yield();
-        }).named("Hold Position");
+        }).named("Hold Arm Position");
     }
 
     /**
@@ -85,7 +85,7 @@ public class ArmMechanism implements Mechanism {
             System.out.println("[ARM] Final position: " + getCurrentPosition());
 
             return;
-        }).named("Move Forward");
+        }).named("Move Arm To Position");
     }
 
     /**
@@ -118,7 +118,7 @@ public class ArmMechanism implements Mechanism {
             System.out.println("[ARM] Final position: " + getCurrentPosition());
 
             return;
-        }).named("Change Position");
+        }).named("Change Arm Position");
     }
 
     /** Returns a command that drives the arm into its zero-position limit. */
@@ -174,7 +174,7 @@ public class ArmMechanism implements Mechanism {
             System.out.println("Max Position (rotations): " + armMotor.getPosition());
             coroutine.park();
         })
-                .named("Find Max");
+                .named("Find Arm Max");
     }
 
     /**
