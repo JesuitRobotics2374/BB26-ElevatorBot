@@ -85,9 +85,8 @@ public class PracticeTeleop implements OpMode {
                                 ElevatorConstants.MIN_HEIGHT,
                                 ArmConstants.MAX_POS));
 
-                robot.operatorController.dpadLeft().onTrue(robot.scoreCommand(50, 0.35, 1));
-                robot.operatorController.dpadLeft().onTrue(Command
-                                .noRequirements(coroutine -> robot.increaseNumScored()).named("Increase Num Scored"));
+                robot.operatorController.dpadLeft().onTrue(robot.scoreCommand(50, 0.35, 1).alongWith(Command
+                                .noRequirements(coroutine -> robot.increaseNumScored()).named("Increase Num Scored")).named("Both"));
 
                 robot.operatorController.view().onTrue(robot.elevator.homingElevator());
                 robot.operatorController.menu().onTrue(robot.arm.zeroArm());
