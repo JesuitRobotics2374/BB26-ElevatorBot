@@ -59,4 +59,7 @@ public final class DriveConstants {
 
         public static final Pose2d redRightStartPose = new Pose2d(3.568999, 3.543301, new Rotation2d(0)); // TAG 4
         public static final Pose2d blueRightStartPose = new Pose2d(-3.568999, -3.543301, new Rotation2d(Math.PI)); // TAG 8
+
+        public static Pose2d redRightSecondPose = new Pose2d(0, 0, new Rotation2d(0)); // TAG 4 but offset
+        public static Pose2d blueRightSecondPose = new Pose2d(-3.28, -1.39, new Rotation2d(0)); // TAG 8 but offset
 }
