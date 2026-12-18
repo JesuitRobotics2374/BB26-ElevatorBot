@@ -25,7 +25,7 @@ public class LeftAuto implements OpMode {
 
     protected final void setDefaultCommands() {
         robot.elevator.setTargetPos(25);
-        
+
         robot.elevator.setDefaultCommand(robot.elevator.holdAtPosition());
         robot.arm.setDefaultCommand(robot.arm.holdPosition());
         robot.intake.setDefaultCommand(robot.intake.holdIntake());
@@ -33,18 +33,19 @@ public class LeftAuto implements OpMode {
 
     @Override
     public void start() {
-        Pose2d mainPose = DriverStationBackend.getAlliance().get() == Alliance.RED ? DriveConstants.redLeftStartPose : DriveConstants.blueLeftStartPose;
+        Pose2d mainPose = DriverStationBackend.getAlliance().get() == Alliance.RED ? DriveConstants.redLeftStartPose
+                : DriveConstants.blueLeftStartPose;
 
         Scheduler.getDefault().schedule(robot.elevator.setElevatorPos(25)
-                        .andThen(robot.arm.zeroArm())
-                        .andThen(robot.arm.moveToPosition(1.0))
-                        .andThen(robot.drivetrain.driveToPose(() -> mainPose,
-                                        0.25, () -> false, false, 0))
-                        .andThen(robot.moveToSetpointDelayed(75, ArmConstants.MAX_POS, 0.2))
-                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.1, () -> false, false, 0))
-                        .andThen(robot.scoreCommand(ElevatorConstants.SCORE_HEIGHT, 0.35, 0.5))
-                        .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.1, () -> false, false, 0))
-                        .named("Left Auto Sequence"));
+                .andThen(robot.arm.zeroArm())
+                .andThen(robot.arm.moveToPosition(1.0))
+                .andThen(robot.drivetrain.driveToPose(() -> mainPose,
+                        0.25, () -> false, false, 0))
+                .andThen(robot.moveToSetpointDelayed(75, ArmConstants.MAX_POS, 0.2))
+                .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.slowPoses, 0.1, () -> false, false, 0))
+                .andThen(robot.scoreCommand(ElevatorConstants.SCORE_HEIGHT, 0.35, 0.5))
+                .andThen(robot.drivetrain.driveToNearestPose(DriveConstants.fastPoses, 0.1, () -> false, false, 0))
+                .named("Left Auto Sequence"));
     }
 
     @Override

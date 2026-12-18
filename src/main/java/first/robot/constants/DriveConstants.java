@@ -27,7 +27,7 @@ public final class DriveConstants {
                         .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive
                                                                                  // motors
 
-        public static final double BANNED_POSE_DISTANCE_THRESHOLD = 0.85; // meters
+        public static final double BANNED_POSE_DISTANCE_THRESHOLD = 0.85; // in meters
 
         public static final Pose2d[] slowPoses = {
                         new Pose2d(-6.71, 0.0127, new Rotation2d(Math.PI)), // TAG 1
