@@ -86,9 +86,12 @@ public class CompTeleop implements OpMode {
                 robot.operatorController.x().onTrue(robot.intake.outtake());
 
                 robot.operatorController.rightBumper()
-                                .whileTrue(robot.elevator.moveWithVoltage(ElevatorConstants.ELEVATOR_MANUAL_VOLTAGE));
+                                .whileTrue(robot.elevator
+                                                .manualChangePosition(ElevatorConstants.ELEVATOR_MANUAL_DELTA));
+
                 robot.operatorController.leftBumper()
-                                .whileTrue(robot.elevator.moveWithVoltage(-ElevatorConstants.ELEVATOR_MANUAL_VOLTAGE));
+                                .whileTrue(robot.elevator
+                                                .manualChangePosition(-ElevatorConstants.ELEVATOR_MANUAL_DELTA));
 
                 robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
                 robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));

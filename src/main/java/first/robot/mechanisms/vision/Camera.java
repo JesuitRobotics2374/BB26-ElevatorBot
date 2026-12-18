@@ -34,8 +34,10 @@ public class Camera {
     private int disconnectCount;
 
     // Global field estimate constants
-    private static final double MAX_ACCEPTED_POSE_AMBIGUITY = 0.2; // Maximum pose ambiguity to accept a vision
+    private static final double MAX_ACCEPTED_POSE_AMBIGUITY = 1.0; // Maximum pose ambiguity to accept a vision
                                                                    // measurement
+    private static final double MAX_ACCEPTED_DISTANCE = 5.0; // Maximum distance to accept a vision measurement
+    
     private static final double XY_STD_DEV_COEFFICIENT = 0.01; // Standard deviation coefficient for x and y position
     private static final double THETA_STD_DEV_COEFFICIENT = 0.03; // Standard deviation coefficient for rotation
 
@@ -72,11 +74,13 @@ public class Camera {
     }
 
     /**
-     * Constructs a camera, loading its field layout and selecting its initial pipeline.
+     * Constructs a camera, loading its field layout and selecting its initial
+     * pipeline.
      *
-     * @param cameraName camera name configured in PhotonVision
-     * @param robotToCameraTransform transform from the robot frame to the camera frame
-     * @param cameraType detection role used by this camera
+     * @param cameraName             camera name configured in PhotonVision
+     * @param robotToCameraTransform transform from the robot frame to the camera
+     *                               frame
+     * @param cameraType             detection role used by this camera
      */
     public Camera(String cameraName, Transform3d robotToCameraTransform, Type cameraType) {
         this.camera = new PhotonCamera(cameraName);
@@ -127,7 +131,9 @@ public class Camera {
         System.out.println("INITIALIZED: " + cameraName);
     }
 
-    /** Updates the most recent unread pipeline result and tracks camera disconnects. */
+    /**
+     * Updates the most recent unread pipeline result and tracks camera disconnects.
+     */
     public void updateResults() {
         if (!connected()) {
             disconnectCount++;
@@ -195,7 +201,8 @@ public class Camera {
     }
 
     /**
-     * Calculates position and rotation standard deviations for an estimated robot pose.
+     * Calculates position and rotation standard deviations for an estimated robot
+     * pose.
      *
      * @param e estimated robot pose to evaluate
      * @return standard deviation matrix for x, y, and rotation
@@ -220,6 +227,13 @@ public class Camera {
                 continue; // Skip if tag pose is not found
             }
 
+            double dist = tagPose.get().toPose2d().getTranslation()
+                    .getDistance(e.estimatedPose.toPose2d().getTranslation());
+
+            if (dist > MAX_ACCEPTED_DISTANCE) {
+                continue; // Skip tags that are too far away
+            }
+
             numTags++;
             avgDist += tagPose.get().toPose2d().getTranslation()
                     .getDistance(e.estimatedPose.toPose2d().getTranslation());
@@ -231,7 +245,7 @@ public class Camera {
 
         avgDist /= numTags; // Average distance to valid tags
 
-        if (numTags == 1 && avgDist > 4) {
+        if (numTags == 1 && avgDist > MAX_ACCEPTED_DISTANCE) {
             return estStdDevs; // Only one tag and it's far away, return default values
         }
 
@@ -273,7 +287,8 @@ public class Camera {
      * Gets the pose of a specific AprilTag relative to the robot.
      *
      * @param tagID fiducial ID to find
-     * @return tag pose adjusted into the robot frame, or {@code null} if unavailable
+     * @return tag pose adjusted into the robot frame, or {@code null} if
+     *         unavailable
      */
     public Pose3d getTagRelativeToBot(int tagID) {
         if (latestResult == null || !latestResult.hasTargets() || cameraType != Type.APRIL_TAG) {
@@ -320,7 +335,8 @@ public class Camera {
      * Calculates a detected object's 3D transform from its bounding box.
      *
      * @param target Photon target containing the object bounding box
-     * @return transform of the object in the camera frame, or {@code null} if unavailable
+     * @return transform of the object in the camera frame, or {@code null} if
+     *         unavailable
      */
     public static Transform3d calculateObjectPose(PhotonTrackedTarget target) {
         if (target == null) {
@@ -415,7 +431,9 @@ public class Camera {
         System.out.println(cameraName + " switching to pipeline " + pipeline.index);
     }
 
-    /** Returns the object-detection pipeline associated with the current alliance. */
+    /**
+     * Returns the object-detection pipeline associated with the current alliance.
+     */
     private static Pipeline getAllianceObjectPipeline() {
         return DriverStationBackend.getAlliance()
                 .map(alliance -> alliance == Alliance.RED

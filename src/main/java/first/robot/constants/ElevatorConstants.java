@@ -12,7 +12,7 @@ public final class ElevatorConstants {
     public static final double ELEVATOR_HOMING_VOLTAGE = -8;
     public static final double ELEVATOR_HOMING_SPIKE_CHANGE = 6;
 
-    public static final double ELEVATOR_MANUAL_VOLTAGE = 2;
+    public static final double ELEVATOR_MANUAL_DELTA = 0.65;
 
     public static final double ELEVATOR_FAULT_SPIKE = 6;
 }

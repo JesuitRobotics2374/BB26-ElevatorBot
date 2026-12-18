@@ -41,7 +41,10 @@ public class ElevatorMechanism implements Mechanism {
     private double supplyCurrent; // supply current of elevator motors, updated periodically
     private double voltage; // voltage of elevator motors, updated periodically
 
-    /** Constructs the elevator mechanism and initializes motors, follower mode, and logging. */
+    /**
+     * Constructs the elevator mechanism and initializes motors, follower mode, and
+     * logging.
+     */
     public ElevatorMechanism() {
         this.elevatorMotor1 = new TalonFX(Devices.ELEVATOR_MOTOR_1_ID, Devices.CANBUS_s1);
         this.elevatorMotor2 = new TalonFX(Devices.ELEVATOR_MOTOR_2_ID, Devices.CANBUS_s1);
@@ -71,7 +74,8 @@ public class ElevatorMechanism implements Mechanism {
     }
 
     /**
-     * Creates a command that sets the elevator encoder position and target position.
+     * Creates a command that sets the elevator encoder position and target
+     * position.
      *
      * @param newElevatorPos position to set
      * @return command that applies the elevator position
@@ -85,7 +89,9 @@ public class ElevatorMechanism implements Mechanism {
                 .named("Set Elevator Position");
     }
 
-    /** Creates a command that stops the elevator and preserves its current target. */
+    /**
+     * Creates a command that stops the elevator and preserves its current target.
+     */
     public Command stopElevator() {
         return run(coroutine -> {
             elevatorMotor1.stopMotor();
@@ -114,7 +120,10 @@ public class ElevatorMechanism implements Mechanism {
                 .named("Move Elevator With Voltage");
     }
 
-    /** Creates a command that corrects the target position to the current elevator position. */
+    /**
+     * Creates a command that corrects the target position to the current elevator
+     * position.
+     */
     public Command correctTargetPos() {
         return run(coroutine -> {
             targetPos = elevatorPos;
@@ -122,7 +131,9 @@ public class ElevatorMechanism implements Mechanism {
                 .named("Correct Elevator Target Pos");
     }
 
-    /** Creates a repeating command that holds the elevator at its target position. */
+    /**
+     * Creates a repeating command that holds the elevator at its target position.
+     */
     public Command holdAtPosition() {
         return run(coroutine -> {
             MotionMagicVoltage m_request = new MotionMagicVoltage(targetPos);
@@ -180,6 +191,26 @@ public class ElevatorMechanism implements Mechanism {
                 .named("Change Elevator Position");
     }
 
+    public Command manualChangePosition(double delta) {
+        return run(coroutine -> {
+            while (true) {
+                targetPos = Math.clamp(
+                        targetPos + delta,
+                        ElevatorConstants.MIN_HEIGHT,
+                        ElevatorConstants.MAX_HEIGHT);
+
+                elevatorMotor1.setControl(
+                        new MotionMagicVoltage(targetPos)
+                                .withEnableFOC(true)
+                                .withOverrideBrakeDurNeutral(true));
+
+                coroutine.yield();
+            }
+        }).whenCanceled(() -> {
+            targetPos = elevatorPos;
+        }).named("Manual Change Elevator Position");
+    }
+
     /**
      * Checks whether the elevator is within tolerance of a target position.
      *
@@ -190,7 +221,10 @@ public class ElevatorMechanism implements Mechanism {
         return Math.abs(elevatorPos - newPos) <= 0.4;
     }
 
-    /** Creates a command that drives the elevator downward until a stall is detected. */
+    /**
+     * Creates a command that drives the elevator downward until a stall is
+     * detected.
+     */
     public Command homingElevator() {
         double initialCurrent = elevatorMotor1.getStatorCurrent().getValueAsDouble();
         double spikeChange = ElevatorConstants.ELEVATOR_HOMING_SPIKE_CHANGE;
@@ -233,10 +267,11 @@ public class ElevatorMechanism implements Mechanism {
     }
 
     /**
-     * Checks whether either elevator motor is stalled compared with its initial current.
+     * Checks whether either elevator motor is stalled compared with its initial
+     * current.
      *
      * @param initialCurrent current measured before motion began
-     * @param spikeChange current increase that indicates stalling
+     * @param spikeChange    current increase that indicates stalling
      * @return true if either elevator motor is stalled
      */
     public boolean isStalled(double initialCurrent, double spikeChange) {
