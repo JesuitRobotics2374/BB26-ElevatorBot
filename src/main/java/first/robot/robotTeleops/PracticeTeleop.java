@@ -1,5 +1,6 @@
 package first.robot.robotTeleops;
 
+import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.opmode.OpMode;
 import org.wpilib.opmode.Teleop;
@@ -85,6 +86,8 @@ public class PracticeTeleop implements OpMode {
                                 ArmConstants.MAX_POS));
 
                 robot.operatorController.dpadLeft().onTrue(robot.scoreCommand(50, 0.35, 1));
+                robot.operatorController.dpadLeft().onTrue(Command
+                                .noRequirements(coroutine -> robot.increaseNumScored()).named("Increase Num Scored"));
 
                 robot.operatorController.view().onTrue(robot.elevator.homingElevator());
                 robot.operatorController.menu().onTrue(robot.arm.zeroArm());
@@ -93,10 +96,12 @@ public class PracticeTeleop implements OpMode {
                 robot.operatorController.x().onTrue(robot.intake.outtake());
 
                 robot.operatorController.rightBumper()
-                                .whileTrue(robot.elevator.manualChangePosition(ElevatorConstants.ELEVATOR_MANUAL_DELTA));
+                                .whileTrue(robot.elevator
+                                                .manualChangePosition(ElevatorConstants.ELEVATOR_MANUAL_DELTA));
 
                 robot.operatorController.leftBumper()
-                                .whileTrue(robot.elevator.manualChangePosition(-ElevatorConstants.ELEVATOR_MANUAL_DELTA));
+                                .whileTrue(robot.elevator
+                                                .manualChangePosition(-ElevatorConstants.ELEVATOR_MANUAL_DELTA));
 
                 robot.operatorController.leftTrigger().onTrue(robot.arm.changePosition(-1.0));
                 robot.operatorController.rightTrigger().onTrue(robot.arm.changePosition(1.0));

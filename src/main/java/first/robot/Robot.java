@@ -65,6 +65,8 @@ public class Robot extends OpModeRobot {
 
         public Pose2d[] allTags;
 
+        public int numScored;
+
         /**
          * Initializes the robot class and sets safe default commands for all its
          * mechanisms.
@@ -99,18 +101,17 @@ public class Robot extends OpModeRobot {
 
                         allTags = null;
                 }
+
+                numScored = 0;
         }
 
         /** Runs periodic drivetrain, elevator, telemetry, and scheduler updates. */
         @Override
         public void robotPeriodic() {
-                // Update vision
                 drivetrain.passGlobalEstimates(vision.getGlobalFieldPoses());
                 elevator.updateAll();
-                // arm.updateAll();
-
-                // Update telemetry
-                Telemetry.log("RobotPose", drivetrain.estimator.getEstimatedPose());
+                arm.updateAll();
+                intake.updateAll();
 
                 Pose2d currentPose = drivetrain.estimator.getEstimatedPose();
 
@@ -119,6 +120,17 @@ public class Robot extends OpModeRobot {
                 field.setRobotPose(currentPose);
 
                 Telemetry.log("Voltage", RobotController.getBatteryVoltage());
+
+                Telemetry.log("Elevator Position", String.format("%.2f", elevator.getElevatorPos()));
+                Telemetry.log("Elevator Target Position", String.format("%.2f", elevator.getTargetPos()));
+
+                Telemetry.log("Arm Position", String.format("%.2f", arm.getCurrentPosition()));
+
+                Telemetry.log("Intake Running", intake.isRunning());
+
+                Telemetry.log("Num Scored", numScored);
+
+                Telemetry.log("Time", DriverStationBackend.getMatchTime());
 
                 // Run the scheduler to poll triggers and execute our commands.
                 scheduler.run();
@@ -231,5 +243,9 @@ public class Robot extends OpModeRobot {
                                                 ? Pipeline.RED_OBJECT
                                                 : Pipeline.BLUE_OBJECT)
                                 .orElse(Pipeline.BLUE_OBJECT);
+        }
+
+        public void increaseNumScored() {
+                numScored++;
         }
 }
